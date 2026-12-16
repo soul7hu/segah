@@ -120,9 +120,23 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
             {4,13,L"جشن تیرگان، بزرگداشت آرش کمانگیر"},{7,10,L"جشن مهرگان"},
             {8,10,L"جشن آبانگان"},{9,9,L"جشن آذرگان"},{9,30,L"جشن شب یلدا، شب چله"},
             {10,1,L"خرم روز، نخستین جشن دیگان"},{11,10,L"جشن سده"},{11,29,L"جشن سپندارمذگان"}};
-        for(const auto& f:festivals)if(content.jalali.month==f.month&&content.jalali.day==f.day){
+        for(const auto& f:festivals)if(!options.strictBastani&&content.jalali.month==f.month&&content.jalali.day==f.day){
             bool found=false;for(const auto& item:content.occasions)if(item.text.find(f.text)!=std::wstring::npos)found=true;
             if(!found)content.occasions.push_back({f.text,L"",false});
+        }
+        if(options.strictBastani){
+            static const int lengths[]={31,31,31,31,31,31,30,30,30,30,30,29};
+            static const int nameDays[]={19,3,6,13,7,4,16,10,9,1,2,5};
+            static const wchar_t* names[]={L"فروردین",L"اردیبهشت",L"خرداد",L"تیر",L"امرداد",L"شهریور",L"مهر",L"آبان",L"آذر",L"دی",L"بهمن",L"اسفند"};
+            int doy=content.jalali.day;for(int i=0;i<content.jalali.month-1&&i<12;++i)doy+=lengths[i];
+            if(content.jalali.month==12&&content.jalali.day>=30)doy=365+(content.jalali.day-30);
+            int ancientMonth=0,ancientDay=0;
+            if(doy<=240){ancientMonth=(doy-1)/30;ancientDay=(doy-1)%30+1;}
+            else if(doy>=246&&doy<=365){ancientMonth=(doy-246)/30+8;ancientDay=(doy-246)%30+1;}
+            if(ancientMonth>=0&&ancientMonth<12&&ancientDay==nameDays[ancientMonth]){
+                const std::wstring name=std::wstring(L"جشن ")+names[ancientMonth]+L"گان (گاه‌شماری باستانی)";
+                content.occasions.push_back({name,L"",false});
+            }
         }
     }
     if (options.gahambars) {
