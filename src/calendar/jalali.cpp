@@ -95,6 +95,18 @@ Date GregorianToHijri(int year, int month, int day) {
     return {static_cast<int>(hijriYear), static_cast<int>(hijriMonth), static_cast<int>(hijriDay)};
 }
 
+Date JalaliToShahanshahi(const Date& jalali) {
+    if (jalali.year <= 0 || jalali.month < 1 || jalali.month > 12 || jalali.day < 1 ||
+        jalali.day > 31) {
+        return {};
+    }
+    return {jalali.year + kShahanshahiYearOffset, jalali.month, jalali.day};
+}
+
+Date GregorianToShahanshahi(int year, int month, int day) {
+    return JalaliToShahanshahi(GregorianToJalali(year, month, day));
+}
+
 std::wstring FormatDate(const Date& date) {
     wchar_t buffer[32] = {};
     swprintf_s(buffer, L"%04d/%02d/%02d", date.year, date.month, date.day);
