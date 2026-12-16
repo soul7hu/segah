@@ -9,7 +9,7 @@
 
 set_project("segah")
 set_version("1.0.0")
-set_description("Windows 11 taskbar date popover with Jalali, Gregorian and Hijri dates (C++17)")
+set_description("Windows 11 taskbar date popover with Jalali, Shahanshahi and Gregorian dates (C++17)")
 set_allowedplats("windows")
 set_encodings("utf-8")
 set_languages("c++17")
