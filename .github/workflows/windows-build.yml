@@ -28,7 +28,7 @@ jobs:
         run: '& "$env:ProgramFiles\\xmake\\xmake.exe" f -p windows -a x64 -m release'
       - name: Build
         shell: pwsh
-        run: '& "$env:ProgramFiles\\xmake\\xmake.exe" -y'
+        run: '& "$env:ProgramFiles\\xmake\\xmake.exe" build segah'
       - name: Upload Segah executable
         uses: actions/upload-artifact@v4
         with:
