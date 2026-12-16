@@ -160,9 +160,9 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
                           ? options.sunPlace : 0;
     const auto sun = ComputeSunTimes(content.gregorian, places[static_cast<size_t>(index)]);
     if (sun.valid) {
-        content.sunLine = std::wstring(places[static_cast<size_t>(index)].name) +
-                          L" · طلوع " + FormatClock(sun.sunriseMinutes) +
-                          L" · غروب " + FormatClock(sun.sunsetMinutes);
+        content.sunLine = std::wstring(L"شهر: ") + places[static_cast<size_t>(index)].name +
+                          L"\nطلوع خورشید: " + FormatClock(sun.sunriseMinutes) +
+                          L"\nغروب خورشید: " + FormatClock(sun.sunsetMinutes);
     }
 }
 }  // namespace
