@@ -29,7 +29,7 @@ constexpr wchar_t kAuthorUrl[] = L"https://x.com/ayub_kokabi";
 
 constexpr wchar_t kTitle[] = L"درباره سه‌گاه";
 constexpr wchar_t kSubtitle[] =
-    L"تاریخ خورشیدی، قمری، میلادی به همراه مناسبت‌ها و "
+    L"تاریخ خورشیدی، شاهنشاهی، میلادی (و قمری در صورت انتخاب) به همراه مناسبت‌ها و "
     L"تعطیلات";
 constexpr wchar_t kThanksHeading[] = L"با سپاس از:";
 constexpr wchar_t kThanksFont[] = L"زنده یاد صابر راستی کردار برای فونت زیبای وزیرمتن";
