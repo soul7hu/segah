@@ -18,12 +18,16 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE previousInstance
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
     bool revealOnStart = false;
+    bool hijri = false;
     int argumentCount = 0;
     LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount);
     if (arguments != nullptr) {
         for (int i = 1; i < argumentCount; ++i) {
             if (wcscmp(arguments[i], L"--after-install") == 0) {
                 revealOnStart = true;
+            }
+            if (wcscmp(arguments[i], L"--hijri") == 0) {
+                hijri = true;
             }
         }
         LocalFree(static_cast<HLOCAL>(arguments));
@@ -55,6 +59,9 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE previousInstance
         segah::ClockApp app(instance);
         if (revealOnStart) {
             app.SetRevealOnStart();
+        }
+        if (hijri) {
+            app.SetHijriForThisRun();
         }
         if (app.Initialize()) {
             initialized = true;
