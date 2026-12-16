@@ -9,6 +9,7 @@
 
 #include "app_messages.hpp"
 #include "resource_ids.hpp"
+#include "solar.hpp"
 #include "window_proc.hpp"
 
 namespace segah {
@@ -108,6 +109,42 @@ void RememberStartAtLogon(bool enabled) {
     RegCloseKey(key);
 }
 
+struct DisplayFlag { const wchar_t* name; bool CalendarDisplayOptions::*field; bool fallback; };
+const DisplayFlag kDisplayFlags[] = {
+    {L"ShowShahanshahi", &CalendarDisplayOptions::shahanshahi, true},
+    {L"ShowHijri", &CalendarDisplayOptions::hijri, false},
+    {L"AncientDate", &CalendarDisplayOptions::ancientDate, true},
+    {L"AncientFestivals", &CalendarDisplayOptions::ancientFestivals, true},
+    {L"StrictBastani", &CalendarDisplayOptions::strictBastani, false},
+    {L"Gahambars", &CalendarDisplayOptions::gahambars, false},
+    {L"SunTimes", &CalendarDisplayOptions::sun, true},
+    {L"IranianOnly", &CalendarDisplayOptions::iranianOnly, true},
+    {L"OfficialHolidays", &CalendarDisplayOptions::officialHolidays, true},
+};
+bool ReadSetting(const wchar_t* name, DWORD fallback) {
+    HKEY key=nullptr;
+    if(RegOpenKeyExW(HKEY_CURRENT_USER,kSettingsKeyPath,0,KEY_QUERY_VALUE,&key)!=ERROR_SUCCESS)return fallback!=0;
+    DWORD value=0,bytes=sizeof(value),type=0;
+    const LONG status=RegQueryValueExW(key,name,nullptr,&type,reinterpret_cast<BYTE*>(&value),&bytes);
+    RegCloseKey(key);
+    return status==ERROR_SUCCESS&&type==REG_DWORD&&bytes==sizeof(value)?value!=0:fallback!=0;
+}
+void WriteSetting(const wchar_t* name, DWORD value) {
+    HKEY key=nullptr;
+    if(RegCreateKeyExW(HKEY_CURRENT_USER,kSettingsKeyPath,0,nullptr,0,KEY_SET_VALUE,nullptr,&key,nullptr)!=ERROR_SUCCESS)return;
+    RegSetValueExW(key,name,0,REG_DWORD,reinterpret_cast<const BYTE*>(&value),sizeof(value));RegCloseKey(key);
+}
+CalendarDisplayOptions LoadDisplayOptions() {
+    CalendarDisplayOptions o;
+    for(const auto& f:kDisplayFlags)o.*(f.field)=ReadSetting(f.name,f.fallback?1:0);
+    o.sunPlace=static_cast<int>(ReadSetting(L"SunCity",0));
+    return o;
+}
+void SaveDisplayOptions(const CalendarDisplayOptions& o) {
+    for(const auto& f:kDisplayFlags)WriteSetting(f.name,o.*(f.field)?1:0);
+    WriteSetting(L"SunCity",static_cast<DWORD>(std::max(0,o.sunPlace)));
+}
+
 bool SameOccasions(const std::vector<Occasion>& a, const std::vector<Occasion>& b) {
     if (a.size() != b.size()) {
         return false;
@@ -122,15 +159,14 @@ bool SameOccasions(const std::vector<Occasion>& a, const std::vector<Occasion>& 
 }
 
 bool SameContent(const PopoverContent& a, const PopoverContent& b) {
-    return a.hasHijri == b.hasHijri && a.holiday == b.holiday && a.holidayKnown == b.holidayKnown &&
-           a.fromApi == b.fromApi && SameOccasions(a.occasions, b.occasions) &&
-           a.jalali.year == b.jalali.year && a.jalali.month == b.jalali.month &&
-           a.jalali.day == b.jalali.day && a.gregorian.year == b.gregorian.year &&
-           a.gregorian.month == b.gregorian.month && a.gregorian.day == b.gregorian.day &&
-           a.hijri.year == b.hijri.year && a.hijri.month == b.hijri.month &&
-           a.hijri.day == b.hijri.day && a.jalaliMonthName == b.jalaliMonthName &&
-           a.gregorianMonthName == b.gregorianMonthName && a.hijriMonthName == b.hijriMonthName &&
-           a.weekday == b.weekday;
+    return a.hasHijri == b.hasHijri && a.hasShahanshahi == b.hasShahanshahi &&
+           a.holiday == b.holiday && a.holidayKnown == b.holidayKnown &&
+           a.fromApi == b.fromApi && SameOccasions(a.occasions,b.occasions) &&
+           SameDate(a.jalali,b.jalali) && SameDate(a.gregorian,b.gregorian) &&
+           SameDate(a.hijri,b.hijri) && SameDate(a.shahanshahi,b.shahanshahi) &&
+           a.jalaliMonthName==b.jalaliMonthName && a.gregorianMonthName==b.gregorianMonthName &&
+           a.hijriMonthName==b.hijriMonthName && a.shahanshahiMonthName==b.shahanshahiMonthName &&
+           a.weekday==b.weekday && a.ancientLine==b.ancientLine && a.sunLine==b.sunLine;
 }
 
 bool SameDate(const Date& a, const Date& b) {
@@ -246,6 +282,9 @@ bool ClockApp::Initialize() {
     if (!about_.Create(graphics_, instance_)) {
         return false;
     }
+
+    display_ = LoadDisplayOptions();
+    if (hijriForcedOn_) display_.hijri = true;
 
     // The tray toggle starts out checked, so a fresh copy registers itself for
     // logon; an earlier "off" choice is respected and never re-enabled here.
@@ -607,11 +646,12 @@ void ClockApp::RefreshPopoverContent(const CalendarSnapshot& snapshot) {
         static_cast<int>(localTime.wDay),
     };
     if (contentDayValid_ && SameDate(contentDay_, today) &&
-        SameSnapshot(contentSnapshot_, snapshot)) {
+        SameSnapshot(contentSnapshot_, snapshot) && SameOptions(contentOptions_, display_)) {
         return;
     }
-    popoverContent_ = MakePopoverContent(snapshot);
+    popoverContent_ = MakePopoverContent(snapshot, display_);
     contentSnapshot_ = snapshot;
+    contentOptions_ = display_;
     contentDay_ = today;
     contentDayValid_ = true;
 }
@@ -720,48 +760,52 @@ void ClockApp::AddTrayIcon() {
 }
 
 void ClockApp::ShowTrayMenu() {
-    if (menuOpen_ || shuttingDown_ || window_ == nullptr) {
-        return;
-    }
+    if (menuOpen_ || shuttingDown_ || window_ == nullptr) return;
     menuOpen_ = true;
     ResetHover();
-
-    HMENU menu = CreatePopupMenu();
-    if (menu == nullptr) {
-        menuOpen_ = false;
-        return;
-    }
-    // "Exit" is English, so a leading left-to-right mark keeps it readable in
-    // the right-to-left menu instead of letting the label flip.
-    AppendMenuW(menu, MF_STRING | (StartupEntryEnabled() ? MF_CHECKED : MF_UNCHECKED),
-                kTrayStartupCommand, L"\u200EStart with Windows");
-    AppendMenuW(menu, MF_STRING, kTrayAboutCommand, L"\u200EAbout");
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, kTrayExitCommand, L"\u200EExit");
-
-    POINT cursor{};
-    GetCursorPos(&cursor);
-    HWND previous = GetForegroundWindow();
-    SetForegroundWindow(window_);
-    const UINT command =
-        static_cast<UINT>(TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY,
-                                         cursor.x, cursor.y, 0, window_, nullptr));
-    DestroyMenu(menu);
-    PostMessageW(window_, WM_NULL, 0, 0);
-    if (previous != nullptr && previous != window_ && (IsWindow(previous) != 0)) {
-        SetForegroundWindow(previous);
-    }
-
-    menuOpen_ = false;
-    if (command == kTrayStartupCommand) {
-        const bool enabled = !StartupEntryEnabled();
-        SetStartupEntry(enabled);
-        RememberStartAtLogon(enabled);
-    } else if (command == kTrayAboutCommand) {
-        ShowAbout();
-    } else if (command == kTrayExitCommand) {
-        Shutdown();
-    }
+    HMENU menu=CreatePopupMenu(), dates=CreatePopupMenu(), cities=CreatePopupMenu(), events=CreatePopupMenu();
+    if(!menu||!dates||!cities||!events){if(menu)DestroyMenu(menu);if(dates)DestroyMenu(dates);if(cities)DestroyMenu(cities);if(events)DestroyMenu(events);menuOpen_=false;return;}
+    AppendMenuW(dates,MF_STRING|(display_.shahanshahi?MF_CHECKED:0),kTrayShahanshahiCommand,L"تاریخ شاهنشاهی");
+    AppendMenuW(dates,MF_STRING|(display_.hijri?MF_CHECKED:0),kTrayHijriCommand,L"تاریخ قمری");
+    AppendMenuW(dates,MF_STRING|(display_.ancientDate?MF_CHECKED:0),kTrayAncientCommand,L"گاه‌شماری باستانی و نام روز");
+    AppendMenuW(dates,MF_STRING|(display_.sun?MF_CHECKED:0),kTraySunCommand,L"طلوع و غروب خورشید");
+    const auto& places=SunPlaces();
+    for(size_t i=0;i<places.size();++i)AppendMenuW(cities,MF_STRING|(display_.sunPlace==static_cast<int>(i)?MF_CHECKED:0),kTrayCityBaseCommand+static_cast<UINT>(i),places[i].name);
+    AppendMenuW(events,MF_STRING|(display_.iranianOnly?MF_CHECKED:0),kTrayIranianOnlyCommand,L"فقط مناسبت‌های ایرانی");
+    AppendMenuW(events,MF_STRING|(display_.ancientFestivals?MF_CHECKED:0),kTrayFestivalsCommand,L"افزودن جشن‌های ایرانی");
+    AppendMenuW(events,MF_STRING|(display_.strictBastani?MF_CHECKED:0),kTrayStrictCommand,L"جشن‌ها بر پایه گاه‌شماری باستانی");
+    AppendMenuW(events,MF_STRING|(display_.gahambars?MF_CHECKED:0),kTrayGahambarCommand,L"گاهنبارها");
+    AppendMenuW(events,MF_STRING|(display_.officialHolidays?MF_CHECKED:0),kTrayHolidaysCommand,L"نمایش تعطیلات رسمی");
+    AppendMenuW(menu,MF_STRING|(StartupEntryEnabled()?MF_CHECKED:0),kTrayStartupCommand,L"\u200EStart with Windows");
+    AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
+    AppendMenuW(menu,MF_POPUP,reinterpret_cast<UINT_PTR>(dates),L"تاریخ‌ها");
+    AppendMenuW(menu,MF_POPUP,reinterpret_cast<UINT_PTR>(cities),L"شهر (طلوع و غروب)");
+    AppendMenuW(menu,MF_POPUP,reinterpret_cast<UINT_PTR>(events),L"مناسبت‌ها");
+    AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
+    AppendMenuW(menu,MF_STRING,kTrayAboutCommand,L"\u200EAbout");
+    AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
+    AppendMenuW(menu,MF_STRING,kTrayExitCommand,L"\u200EExit");
+    POINT cursor{};GetCursorPos(&cursor);HWND previous=GetForegroundWindow();SetForegroundWindow(window_);
+    const UINT command=static_cast<UINT>(TrackPopupMenu(menu,TPM_RIGHTBUTTON|TPM_RETURNCMD|TPM_NONOTIFY,cursor.x,cursor.y,0,window_,nullptr));
+    DestroyMenu(menu);PostMessageW(window_,WM_NULL,0,0);
+    if(previous&&previous!=window_&&IsWindow(previous))SetForegroundWindow(previous);
+    menuOpen_=false;
+    if(command==kTrayStartupCommand){const bool enabled=!StartupEntryEnabled();SetStartupEntry(enabled);RememberStartAtLogon(enabled);return;}
+    if(command==kTrayAboutCommand){ShowAbout();return;}
+    if(command==kTrayExitCommand){Shutdown();return;}
+    bool changed=true;
+    if(command==kTrayShahanshahiCommand)display_.shahanshahi=!display_.shahanshahi;
+    else if(command==kTrayHijriCommand)display_.hijri=!display_.hijri;
+    else if(command==kTrayAncientCommand)display_.ancientDate=!display_.ancientDate;
+    else if(command==kTraySunCommand)display_.sun=!display_.sun;
+    else if(command==kTrayIranianOnlyCommand)display_.iranianOnly=!display_.iranianOnly;
+    else if(command==kTrayFestivalsCommand)display_.ancientFestivals=!display_.ancientFestivals;
+    else if(command==kTrayStrictCommand)display_.strictBastani=!display_.strictBastani;
+    else if(command==kTrayGahambarCommand)display_.gahambars=!display_.gahambars;
+    else if(command==kTrayHolidaysCommand)display_.officialHolidays=!display_.officialHolidays;
+    else if(command>=kTrayCityBaseCommand&&command<kTrayCityBaseCommand+places.size())display_.sunPlace=static_cast<int>(command-kTrayCityBaseCommand);
+    else changed=false;
+    if(changed){SaveDisplayOptions(display_);contentDayValid_=false;RefreshPopoverContent(calendar_.Snapshot());}
 }
 
 void ClockApp::ShowAbout() {
