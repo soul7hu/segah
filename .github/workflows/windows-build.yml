@@ -24,9 +24,11 @@ jobs:
         shell: pwsh
         run: choco install xmake --yes --no-progress
       - name: Configure release build
-        run: xmake f -p windows -a x64 -m release
+        shell: pwsh
+        run: '& "$env:ProgramFiles\\xmake\\xmake.exe" f -p windows -a x64 -m release'
       - name: Build
-        run: xmake -y
+        shell: pwsh
+        run: '& "$env:ProgramFiles\\xmake\\xmake.exe" -y'
       - name: Upload Segah executable
         uses: actions/upload-artifact@v4
         with:
