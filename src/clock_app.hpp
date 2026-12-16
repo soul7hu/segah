@@ -32,6 +32,7 @@ public:
     // reveals itself once so the user sees the app started, then behaves
     // normally. Cleared by an outside click or by hovering the clock.
     void SetRevealOnStart() { revealOnStart_ = true; }
+    void SetHijriForThisRun() { hijriForcedOn_ = true; }
 
 private:
     static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
@@ -83,6 +84,9 @@ private:
     PopoverContent popoverContent_;
     PopoverContent shownContent_;
     CalendarSnapshot contentSnapshot_{};
+    CalendarDisplayOptions display_{};
+    CalendarDisplayOptions contentOptions_{};
+    bool hijriForcedOn_ = false;
     Date contentDay_{};
     bool contentDayValid_ = false;
 
