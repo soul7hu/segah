@@ -8,32 +8,51 @@
 
 namespace segah {
 
+struct CalendarDisplayOptions {
+    bool shahanshahi = true;
+    bool hijri = false;
+    bool ancientDate = true;
+    bool ancientFestivals = true;
+    bool strictBastani = false;
+    bool gahambars = false;
+    bool sun = true;
+    int sunPlace = 0;
+    bool iranianOnly = true;
+    bool officialHolidays = true;
+};
+
+inline bool SameOptions(const CalendarDisplayOptions& a, const CalendarDisplayOptions& b) {
+    return a.shahanshahi == b.shahanshahi && a.hijri == b.hijri &&
+           a.ancientDate == b.ancientDate && a.ancientFestivals == b.ancientFestivals &&
+           a.strictBastani == b.strictBastani && a.gahambars == b.gahambars &&
+           a.sun == b.sun && a.sunPlace == b.sunPlace && a.iranianOnly == b.iranianOnly &&
+           a.officialHolidays == b.officialHolidays;
+}
+
 struct PopoverContent {
     Date jalali{};
     Date gregorian{};
     Date hijri{};
     bool hasHijri = false;
+    Date shahanshahi{};
+    bool hasShahanshahi = false;
     std::wstring jalaliMonthName;
     std::wstring gregorianMonthName;
     std::wstring hijriMonthName;
-    // Persian name of the weekday, e.g. "یکشنبه". Always available, also when
-    // the API is offline, because it only depends on the Gregorian date.
+    std::wstring shahanshahiMonthName;
     std::wstring weekday;
-    // The day's events in the order time.ir lists them, each with the address
-    // of its own page on the site.
+    std::wstring ancientLine;
+    std::wstring sunLine;
     std::vector<Occasion> occasions;
     bool holiday = false;
     bool holidayKnown = false;
     bool fromApi = false;
 };
 
-// Builds the immediate local fallback (Jalali, Gregorian and an approximate
-// Hijri date). This is shown before the API responds, and remains the whole
-// popover when it is offline.
-PopoverContent MakeLocalPopoverContent();
-
-// Merges the latest API snapshot with the local date. When the snapshot is
-// missing or stale, the local fallback is returned unchanged.
-PopoverContent MakePopoverContent(const CalendarSnapshot& snapshot);
+PopoverContent MakeLocalPopoverContent(
+    const CalendarDisplayOptions& options = CalendarDisplayOptions{});
+PopoverContent MakePopoverContent(
+    const CalendarSnapshot& snapshot,
+    const CalendarDisplayOptions& options = CalendarDisplayOptions{});
 
 }  // namespace segah
