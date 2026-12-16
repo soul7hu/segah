@@ -107,7 +107,6 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
         static const int lengths[] = {31,31,31,31,31,31,30,30,30,30,30,29};
         int doy=content.jalali.day;
         for(int i=0;i<content.jalali.month-1 && i<12;++i)doy+=lengths[i];
-        if(content.jalali.month==12 && content.jalali.day>=30)doy=365+(content.jalali.day-30);
         if(doy>=1&&doy<=240){const int m=(doy-1)/30,d=(doy-1)%30;content.ancientLine=L"باستانی: "+ToPersianDigits(std::to_wstring(d+1))+L" "+months[m]+L"، روز "+days[d];}
         else if(doy>=241&&doy<=245)content.ancientLine=L"باستانی: "+std::wstring(gatha[doy-241]);
         else if(doy>=246&&doy<=365){const int q=doy-245,m=(q-1)/30+8,d=(q-1)%30;content.ancientLine=L"باستانی: "+ToPersianDigits(std::to_wstring(d+1))+L" "+months[m]+L"، روز "+days[d];}
@@ -129,7 +128,6 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
             static const int nameDays[]={19,3,6,13,7,4,16,10,9,1,2,5};
             static const wchar_t* names[]={L"فروردین",L"اردیبهشت",L"خرداد",L"تیر",L"امرداد",L"شهریور",L"مهر",L"آبان",L"آذر",L"دی",L"بهمن",L"اسفند"};
             int doy=content.jalali.day;for(int i=0;i<content.jalali.month-1&&i<12;++i)doy+=lengths[i];
-            if(content.jalali.month==12&&content.jalali.day>=30)doy=365+(content.jalali.day-30);
             int ancientMonth=0,ancientDay=0;
             if(doy<=240){ancientMonth=(doy-1)/30;ancientDay=(doy-1)%30+1;}
             else if(doy>=246&&doy<=365){ancientMonth=(doy-246)/30+8;ancientDay=(doy-246)%30+1;}
