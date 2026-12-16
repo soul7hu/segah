@@ -1,0 +1,1 @@
+Temporary file used to trigger the Windows build workflow; safe to remove after CI starts.
