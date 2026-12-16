@@ -201,7 +201,7 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         DWRITE_WORD_WRAPPING_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
     const auto infoFormat = device_->CreateTextFormat(
         13.0F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
-        DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        DWRITE_WORD_WRAPPING_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
     if (dateFormat == nullptr || monthFormat == nullptr || weekdayFormat == nullptr ||
         occasionFormat == nullptr || holidayFormat == nullptr || aboutFormat == nullptr ||
         dayNumberFormat == nullptr || noteFormat == nullptr || infoFormat == nullptr) {
