@@ -162,6 +162,9 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
 
     std::vector<DateRow> rows;
     rows.push_back({ToPersianDigits(FormatDate(content.jalali)), content.jalaliMonthName});
+    if (content.hasShahanshahi) {
+        rows.push_back({ToPersianDigits(FormatDate(content.shahanshahi)), content.shahanshahiMonthName});
+    }
     rows.push_back({ToPersianDigits(FormatDate(content.gregorian)), content.gregorianMonthName});
     if (content.hasHijri) {
         rows.push_back({ToPersianDigits(FormatDate(content.hijri)), content.hijriMonthName});
@@ -196,9 +199,12 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     const auto noteFormat = device_->CreateTextFormat(
         11.5F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
         DWRITE_WORD_WRAPPING_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+    const auto infoFormat = device_->CreateTextFormat(
+        13.0F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
+        DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     if (dateFormat == nullptr || monthFormat == nullptr || weekdayFormat == nullptr ||
         occasionFormat == nullptr || holidayFormat == nullptr || aboutFormat == nullptr ||
-        dayNumberFormat == nullptr || noteFormat == nullptr) {
+        dayNumberFormat == nullptr || noteFormat == nullptr || infoFormat == nullptr) {
         return false;
     }
     // A proportional baseline of 0 puts the first baseline at the layout top,
@@ -260,6 +266,29 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         }
     }
 
+    const int infoGap = std::max(2, static_cast<int>(std::lround(3.0F * s)));
+    std::vector<std::wstring> infoLines;
+    if (!content.ancientLine.empty()) infoLines.push_back(content.ancientLine);
+    if (!content.sunLine.empty()) infoLines.push_back(content.sunLine);
+    std::vector<Microsoft::WRL::ComPtr<IDWriteTextLayout>> infoLayouts;
+    std::vector<int> infoHeights;
+    int infoHeight = 0;
+    for (const std::wstring& line : infoLines) {
+        Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
+        if (SUCCEEDED(dwriteFactory->CreateTextLayout(
+                line.c_str(), static_cast<UINT32>(line.size()), infoFormat.Get(),
+                static_cast<float>(bodyWidth - (padding * 2)), 4096.0F,
+                layout.ReleaseAndGetAddressOf())) && layout != nullptr) {
+            DWRITE_TEXT_METRICS metrics{};
+            if (SUCCEEDED(layout->GetMetrics(&metrics))) {
+                const int height = std::max(1, static_cast<int>(std::ceil(metrics.height + 1.0F)));
+                infoHeight += height;
+                infoHeights.push_back(height);
+                infoLayouts.push_back(std::move(layout));
+            }
+        }
+    }
+
     const int eventGap = std::max(2, static_cast<int>(std::lround(3.0F * s)));
     std::vector<EventLayout> eventLayouts;
     int eventsHeight = 0;
@@ -316,6 +345,9 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     }
     if (noteLayout != nullptr) {
         contentHeight += noteGap + noteHeight;
+    }
+    if (!infoLayouts.empty()) {
+        contentHeight += infoGap + infoHeight;
     }
     if (!eventLayouts.empty()) {
         // The events sit between the separator and the footer with the same
@@ -530,6 +562,12 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         context->DrawTextLayout(D2D1::Point2F(left, rowTop), noteLayout.Get(), linkBrush.Get(),
                                 D2D1_DRAW_TEXT_OPTIONS_NONE);
         rowTop += static_cast<float>(noteHeight);
+    }
+    for (size_t i = 0; i < infoLayouts.size(); ++i) {
+        rowTop += static_cast<float>(infoGap);
+        context->DrawTextLayout(D2D1::Point2F(left, rowTop), infoLayouts[i].Get(),
+                                occasionBrush.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
+        rowTop += static_cast<float>(infoHeights[i]);
     }
 
     // The day number lives in the free band on the left. That band runs from
