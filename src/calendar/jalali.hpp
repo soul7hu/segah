@@ -22,6 +22,12 @@ Date GregorianToJalali(int year, int month, int day);
 // without the moon-sighting tables. Returns {0, 0, 0} for invalid input.
 Date GregorianToHijri(int year, int month, int day);
 
+constexpr int kShahanshahiYearOffset = 1180;
+
+// Returns an empty date for invalid Jalali input.
+Date JalaliToShahanshahi(const Date& jalali);
+Date GregorianToShahanshahi(int year, int month, int day);
+
 // Formats a date as yyyy/MM/dd with ASCII digits.
 std::wstring FormatDate(const Date& date);
 
