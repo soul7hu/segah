@@ -2,6 +2,7 @@
 #include <windows.h>
 
 #include "jalali.hpp"
+#include "solar.hpp"
 
 namespace segah {
 namespace {
@@ -97,7 +98,22 @@ Date LocalGregorian() {
 
 }  // namespace
 
-PopoverContent MakeLocalPopoverContent() {
+namespace {
+void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options) {
+    if (!options.sun) return;
+    const auto& places = SunPlaces();
+    const int index = options.sunPlace >= 0 && options.sunPlace < static_cast<int>(places.size())
+                          ? options.sunPlace : 0;
+    const auto sun = ComputeSunTimes(content.gregorian, places[static_cast<size_t>(index)]);
+    if (sun.valid) {
+        content.sunLine = std::wstring(places[static_cast<size_t>(index)].name) +
+                          L" · طلوع " + FormatClock(sun.sunriseMinutes) +
+                          L" · غروب " + FormatClock(sun.sunsetMinutes);
+    }
+}
+}  // namespace
+
+PopoverContent MakeLocalPopoverContent(const CalendarDisplayOptions& options) {
     PopoverContent content;
     content.gregorian = LocalGregorian();
     content.jalali =
@@ -107,13 +123,18 @@ PopoverContent MakeLocalPopoverContent() {
     content.weekday = WeekdayName(content.gregorian);
     content.hijri =
         GregorianToHijri(content.gregorian.year, content.gregorian.month, content.gregorian.day);
-    content.hasHijri = content.hijri.year > 0;
+    content.hasHijri = options.hijri && content.hijri.year > 0;
+    content.shahanshahi = JalaliToShahanshahi(content.jalali);
+    content.shahanshahiMonthName = content.jalaliMonthName;
+    content.hasShahanshahi = options.shahanshahi && content.shahanshahi.year > 0;
+    AddInfoLines(content, options);
     content.hijriMonthName = HijriMonthName(content.hijri.month);
     return content;
 }
 
-PopoverContent MakePopoverContent(const CalendarSnapshot& snapshot) {
-    PopoverContent content = MakeLocalPopoverContent();
+PopoverContent MakePopoverContent(const CalendarSnapshot& snapshot,
+                                 const CalendarDisplayOptions& options) {
+    PopoverContent content = MakeLocalPopoverContent(options);
     // Trust the snapshot only when it describes today's physical day. The
     // Gregorian date is the reliable anchor; the Jalali conversion is local.
     if (!snapshot.valid || !SameDate(snapshot.gregorian, content.gregorian)) {
@@ -125,18 +146,37 @@ PopoverContent MakePopoverContent(const CalendarSnapshot& snapshot) {
                                   ? JalaliMonthName(snapshot.jalali.month)
                                   : snapshot.jalaliMonthName;
     content.gregorianMonthName = GregorianMonthName(snapshot.gregorian.month);
+    content.shahanshahi = JalaliToShahanshahi(content.jalali);
+    content.shahanshahiMonthName = content.jalaliMonthName;
+    content.hasShahanshahi = options.shahanshahi && content.shahanshahi.year > 0;
     // The API sometimes has no moon block for a day; keep the locally
     // calculated Hijri date in that case instead of hiding the row.
     if (snapshot.hijri.year > 0) {
         content.hijri = snapshot.hijri;
-        content.hasHijri = true;
+        content.hasHijri = options.hijri;
         content.hijriMonthName = snapshot.hijriMonthName.empty()
                                      ? HijriMonthName(snapshot.hijri.month)
                                      : snapshot.hijriMonthName;
     }
     content.weekday = WeekdayName(content.gregorian);
-    content.occasions = snapshot.occasions;
-    content.holiday = snapshot.holiday;
+    if (!options.iranianOnly) {
+        content.occasions = snapshot.occasions;
+    } else {
+        for (const Occasion& item : snapshot.occasions) {
+            if (item.text.find(L"نوروز") != std::wstring::npos ||
+                item.text.find(L"یلدا") != std::wstring::npos ||
+                item.text.find(L"مهرگان") != std::wstring::npos ||
+                item.text.find(L"تیرگان") != std::wstring::npos ||
+                item.text.find(L"سده") != std::wstring::npos ||
+                item.text.find(L"سپندارمذ") != std::wstring::npos ||
+                item.text.find(L"کوروش") != std::wstring::npos ||
+                item.text.find(L"زرتشت") != std::wstring::npos) {
+                content.occasions.push_back(item);
+            }
+        }
+    }
+    content.holiday = options.officialHolidays && snapshot.holiday;
+    AddInfoLines(content, options);
     content.holidayKnown = true;
     content.fromApi = true;
     return content;
