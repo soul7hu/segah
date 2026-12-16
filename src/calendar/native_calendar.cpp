@@ -100,6 +100,38 @@ Date LocalGregorian() {
 
 namespace {
 void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options) {
+    if (options.ancientDate) {
+        static const wchar_t* months[] = {L"فروردین",L"اردیبهشت",L"خرداد",L"تیر",L"امرداد",L"شهریور",L"مهر",L"آبان",L"آذر",L"دی",L"بهمن",L"اسفند"};
+        static const wchar_t* days[] = {L"اورمزد",L"بهمن",L"اردیبهشت",L"شهریور",L"سپندارمذ",L"خرداد",L"امرداد",L"دی به آذر",L"آذر",L"آبان",L"خور",L"ماه",L"تیر",L"گوش",L"دی به مهر",L"مهر",L"سروش",L"رشن",L"فروردین",L"ورهرام",L"رام",L"باد",L"دی به دین",L"دین",L"ارد",L"اشتاد",L"آسمان",L"زامیاد",L"مانترسپند",L"انارام"};
+        static const wchar_t* gatha[] = {L"اهنودگاه",L"اشتودگاه",L"سپنتمدگاه",L"وهوخشترگاه",L"وهیشتواشتگاه",L"اوردادگاه"};
+        static const int lengths[] = {31,31,31,31,31,31,30,30,30,30,30,29};
+        int doy=content.jalali.day;
+        for(int i=0;i<content.jalali.month-1 && i<12;++i)doy+=lengths[i];
+        if(content.jalali.month==12 && content.jalali.day>=30)doy=365+(content.jalali.day-30);
+        if(doy>=1&&doy<=240){const int m=(doy-1)/30,d=(doy-1)%30;content.ancientLine=L"باستانی: "+ToPersianDigits(std::to_wstring(d+1))+L" "+months[m]+L"، روز "+days[d];}
+        else if(doy>=241&&doy<=245)content.ancientLine=L"باستانی: "+std::wstring(gatha[doy-241]);
+        else if(doy>=246&&doy<=365){const int q=doy-245,m=(q-1)/30+8,d=(q-1)%30;content.ancientLine=L"باستانی: "+ToPersianDigits(std::to_wstring(d+1))+L" "+months[m]+L"، روز "+days[d];}
+        else if(doy==366)content.ancientLine=L"باستانی: "+std::wstring(gatha[5]);
+    }
+    if (options.ancientFestivals) {
+        struct Festival { int month; int day; const wchar_t* text; };
+        static const Festival festivals[] = {
+            {1,1,L"جشن نوروز، آغاز سال نو ایرانی"},{1,13,L"جشن سیزده‌بدر"},
+            {4,13,L"جشن تیرگان، بزرگداشت آرش کمانگیر"},{7,10,L"جشن مهرگان"},
+            {8,10,L"جشن آبانگان"},{9,9,L"جشن آذرگان"},{9,30,L"جشن شب یلدا، شب چله"},
+            {10,1,L"خرم روز، نخستین جشن دیگان"},{11,10,L"جشن سده"},{11,29,L"جشن سپندارمذگان"}};
+        for(const auto& f:festivals)if(content.jalali.month==f.month&&content.jalali.day==f.day){
+            bool found=false;for(const auto& item:content.occasions)if(item.text.find(f.text)!=std::wstring::npos)found=true;
+            if(!found)content.occasions.push_back({f.text,L"",false});
+        }
+    }
+    if (options.gahambars) {
+        static const int days[]={45,105,180,210,290};
+        static const wchar_t* names[]={L"گاهنبار میدیوزریم",L"گاهنبار میدیوشیم",L"گاهنبار پته‌شهیم",L"گاهنبار ایاسرم",L"گاهنبار میدیارم"};
+        int doy=content.jalali.day;static const int lengths[]={31,31,31,31,31,31,30,30,30,30,30,29};
+        for(int i=0;i<content.jalali.month-1&&i<12;++i)doy+=lengths[i];
+        for(size_t i=0;i<5;++i)if(doy==days[i])content.occasions.push_back({names[i],L"",false});
+    }
     if (!options.sun) return;
     const auto& places = SunPlaces();
     const int index = options.sunPlace >= 0 && options.sunPlace < static_cast<int>(places.size())
