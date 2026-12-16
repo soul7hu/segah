@@ -121,6 +121,14 @@ const DisplayFlag kDisplayFlags[] = {
     {L"IranianOnly", &CalendarDisplayOptions::iranianOnly, true},
     {L"OfficialHolidays", &CalendarDisplayOptions::officialHolidays, true},
 };
+DWORD ReadNumberSetting(const wchar_t* name, DWORD fallback) {
+    HKEY key=nullptr;
+    if(RegOpenKeyExW(HKEY_CURRENT_USER,kSettingsKeyPath,0,KEY_QUERY_VALUE,&key)!=ERROR_SUCCESS)return fallback;
+    DWORD value=0,bytes=sizeof(value),type=0;
+    const LONG status=RegQueryValueExW(key,name,nullptr,&type,reinterpret_cast<BYTE*>(&value),&bytes);
+    RegCloseKey(key);
+    return status==ERROR_SUCCESS&&type==REG_DWORD&&bytes==sizeof(value)?value:fallback;
+}
 bool ReadSetting(const wchar_t* name, DWORD fallback) {
     HKEY key=nullptr;
     if(RegOpenKeyExW(HKEY_CURRENT_USER,kSettingsKeyPath,0,KEY_QUERY_VALUE,&key)!=ERROR_SUCCESS)return fallback!=0;
@@ -137,7 +145,7 @@ void WriteSetting(const wchar_t* name, DWORD value) {
 CalendarDisplayOptions LoadDisplayOptions() {
     CalendarDisplayOptions o;
     for(const auto& f:kDisplayFlags)o.*(f.field)=ReadSetting(f.name,f.fallback?1:0);
-    o.sunPlace=static_cast<int>(ReadSetting(L"SunCity",0));
+    o.sunPlace=static_cast<int>(ReadNumberSetting(L"SunCity",0));
     return o;
 }
 void SaveDisplayOptions(const CalendarDisplayOptions& o) {
@@ -157,6 +165,8 @@ bool SameOccasions(const std::vector<Occasion>& a, const std::vector<Occasion>& 
     }
     return true;
 }
+
+bool SameDate(const Date& a, const Date& b);
 
 bool SameContent(const PopoverContent& a, const PopoverContent& b) {
     return a.hasHijri == b.hasHijri && a.hasShahanshahi == b.hasShahanshahi &&
