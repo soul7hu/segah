@@ -25,6 +25,17 @@ constexpr UINT kTrayStartupCommand = 40002;
 constexpr UINT kTrayExitCommand = 40003;
 constexpr UINT kTrayAboutCommand = 40004;
 
+constexpr UINT kTrayShahanshahiCommand = 40101;
+constexpr UINT kTrayHijriCommand = 40102;
+constexpr UINT kTrayAncientCommand = 40103;
+constexpr UINT kTrayFestivalsCommand = 40104;
+constexpr UINT kTrayStrictCommand = 40105;
+constexpr UINT kTrayGahambarCommand = 40106;
+constexpr UINT kTraySunCommand = 40107;
+constexpr UINT kTrayIranianOnlyCommand = 40108;
+constexpr UINT kTrayHolidaysCommand = 40109;
+constexpr UINT kTrayCityBaseCommand = 41000;
+
 constexpr wchar_t kInstanceMutexName[] = L"Local\\Segah.Instance";
 
 }  // namespace segah
