@@ -115,10 +115,19 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
     if (options.ancientFestivals) {
         struct Festival { int month; int day; const wchar_t* text; };
         static const Festival festivals[] = {
-            {1,1,L"جشن نوروز، آغاز سال نو ایرانی"},{1,13,L"جشن سیزده‌بدر"},
-            {4,13,L"جشن تیرگان، بزرگداشت آرش کمانگیر"},{7,10,L"جشن مهرگان"},
-            {8,10,L"جشن آبانگان"},{9,9,L"جشن آذرگان"},{9,30,L"جشن شب یلدا، شب چله"},
-            {10,1,L"خرم روز، نخستین جشن دیگان"},{11,10,L"جشن سده"},{11,29,L"جشن سپندارمذگان"}};
+            {1,1,L"جشن نوروز، آغاز سال نو ایرانی"},{1,6,L"روز امید و زادروز اشو زرتشت"},
+            {1,10,L"جشن آبانگاه"},{1,13,L"جشن سیزده‌بدر"},{1,17,L"جشن سروشگان"},
+            {1,19,L"جشن فروردینگان"},{2,3,L"جشن اردیبهشتگان"},{2,10,L"جشن چهلم نوروز"},
+            {2,15,L"جشن بهاربد"},{3,6,L"جشن خردادگان"},{4,1,L"جشن آب‌پاشونک"},
+            {4,13,L"جشن تیرگان، بزرگداشت آرش کمانگیر"},{5,7,L"جشن امردادگان"},
+            {5,10,L"جشن چله تابستان"},{6,4,L"جشن شهریورگان"},{7,10,L"جشن مهرگان"},
+            {7,15,L"جشن مهرگان بزرگ"},{8,7,L"سالروز ورود کوروش بزرگ به بابل"},
+            {8,10,L"جشن آبانگان"},{8,15,L"جشن میانه پاییز"},{9,1,L"آذر جشن"},
+            {9,9,L"جشن آذرگان"},{9,30,L"جشن شب یلدا، شب چله"},
+            {10,1,L"خرم روز، نخستین جشن دیگان"},{10,5,L"سالروز درگذشت اشو زرتشت"},
+            {10,8,L"دومین جشن دیگان"},{10,15,L"سومین جشن دیگان"},{10,23,L"چهارمین جشن دیگان"},
+            {11,2,L"جشن بهمنگان"},{11,10,L"جشن سده"},{11,15,L"جشن میانه زمستان"},
+            {11,29,L"جشن سپندارمذگان"},{12,25,L"پایان سرایش شاهنامه"}};
         for(const auto& f:festivals)if(!options.strictBastani&&content.jalali.month==f.month&&content.jalali.day==f.day){
             bool found=false;for(const auto& item:content.occasions)if(item.text.find(f.text)!=std::wstring::npos)found=true;
             if(!found)content.occasions.push_back({f.text,L"",false});
@@ -143,6 +152,7 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
         int doy=content.jalali.day;static const int lengths[]={31,31,31,31,31,31,30,30,30,30,30,29};
         for(int i=0;i<content.jalali.month-1&&i<12;++i)doy+=lengths[i];
         for(size_t i=0;i<5;++i)if(doy==days[i])content.occasions.push_back({names[i],L"",false});
+        if(doy==365||doy==366)content.occasions.push_back({L"گاهنبار همسپتمدم، آفرینش مردمان",L"",false});
     }
     if (!options.sun) return;
     const auto& places = SunPlaces();
@@ -207,14 +217,19 @@ PopoverContent MakePopoverContent(const CalendarSnapshot& snapshot,
         content.occasions = snapshot.occasions;
     } else {
         for (const Occasion& item : snapshot.occasions) {
-            if (item.text.find(L"نوروز") != std::wstring::npos ||
-                item.text.find(L"یلدا") != std::wstring::npos ||
-                item.text.find(L"مهرگان") != std::wstring::npos ||
-                item.text.find(L"تیرگان") != std::wstring::npos ||
-                item.text.find(L"سده") != std::wstring::npos ||
-                item.text.find(L"سپندارمذ") != std::wstring::npos ||
-                item.text.find(L"کوروش") != std::wstring::npos ||
-                item.text.find(L"زرتشت") != std::wstring::npos) {
+            static const wchar_t* const iranianTerms[] = {
+                L"نوروز",L"یلدا",L"چله",L"مهرگان",L"تیرگان",L"سده",L"سپندارمذ",
+                L"اسفندگان",L"آبانگان",L"آذرگان",L"بهمنگان",L"امردادگان",L"خردادگان",
+                L"شهریورگان",L"فروردینگان",L"اردیبهشتگان",L"سروشگان",L"آبانگاه",
+                L"دیگان",L"خرم روز",L"سیزده",L"پاشونک",L"گاهنبار",L"بهاربد",
+                L"میانه",L"کوروش",L"زرتشت",L"آرش",L"بابک",L"شاهنامه",L"روز امید",
+                L"فردوسی",L"سعدی",L"حافظ",L"خیام",L"مولوی",L"بیرونی",L"ابوعلی سینا",
+                L"رازی",L"خوارزمی",L"عطار",L"شهریار",L"پروین",L"سهروردی",L"ملاصدرا",
+                L"امیرکبیر",L"ستارخان",L"مشروط",L"یعقوب لیث",L"مصدق",L"خلیج فارس",
+                L"مازندران",L"آذربایجان",L"بیهقی"};
+            bool isIranian=false;
+            for(const wchar_t* term:iranianTerms)if(item.text.find(term)!=std::wstring::npos){isIranian=true;break;}
+            if (isIranian) {
                 content.occasions.push_back(item);
             }
         }
