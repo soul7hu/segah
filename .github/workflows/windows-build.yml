@@ -1,0 +1,35 @@
+name: Windows build
+
+on:
+  push:
+    branches:
+      - main
+      - feature/shahanshahi-solar-iranian-calendar
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Install xmake
+        shell: pwsh
+        run: choco install xmake --yes --no-progress
+      - name: Configure release build
+        run: xmake f -p windows -a x64 -m release
+      - name: Build
+        run: xmake -y
+      - name: Upload Segah executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: segah-windows-x64
+          path: build/windows/x64/release/segah.exe
+          if-no-files-found: error
