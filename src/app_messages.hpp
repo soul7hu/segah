@@ -25,7 +25,6 @@ constexpr UINT kTrayStartupCommand = 40002;
 constexpr UINT kTrayExitCommand = 40003;
 constexpr UINT kTrayAboutCommand = 40004;
 
-constexpr UINT kTrayShahanshahiCommand = 40101;
 constexpr UINT kTrayHijriCommand = 40102;
 constexpr UINT kTrayAncientCommand = 40103;
 constexpr UINT kTrayFestivalsCommand = 40104;
