@@ -1,5 +1,7 @@
 #pragma once
 
+#include "jalali.hpp"
+
 namespace segah {
 
 // The HTML reference uses twelve 30-day months followed by five Gatha days.
@@ -9,19 +11,38 @@ struct ZoroastrianDate {
     int day = 0;    // 1-30, or 1-6 for the Gatha days
 };
 
-inline ZoroastrianDate ToZoroastrian(int jalaliMonth, int jalaliDay) {
-    if (jalaliMonth < 1 || jalaliMonth > 12 || jalaliDay < 1 || jalaliDay > 31 ||
-        (jalaliMonth >= 7 && jalaliDay > 30)) {
+inline bool IsJalaliLeapYear(int year) {
+    if (year < 1) {
+        return false;
+    }
+    // Esfand 30 falls in March of the following Gregorian year. Ask the
+    // existing Jalali conversion for the four possible Nowruz-boundary days,
+    // instead of duplicating its leap-year algorithm here.
+    for (int day = 18; day <= 21; ++day) {
+        const Date candidate = GregorianToJalali(year + 622, 3, day);
+        if (candidate.year == year && candidate.month == 12 && candidate.day == 30) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Fasli-style seasonal mapping: count real days from 1 Farvardin, then place
+// them into twelve 30-day months followed by the five Gatha days. A sixth
+// epagomenal day exists only in a Jalali leap year.
+inline ZoroastrianDate ToZoroastrian(int jalaliMonth, int jalaliDay, int jalaliYear) {
+    if (jalaliYear < 1 || jalaliMonth < 1 || jalaliMonth > 12 || jalaliDay < 1 ||
+        jalaliDay > 31 || (jalaliMonth >= 7 && jalaliDay > 30)) {
         return {};
     }
 
-    // Jalali months 1-6 have 31 days; months 7-12 have 30, except
-    // Esfand's possible 29/30 days. Convert that ordinal into 360 + Gatha.
+    // Jalali months 1-6 have 31 days; months 7-12 have 30. This ordinal is
+    // the actual day count since Nowruz, which the Fasli months divide by 30.
     const int before = jalaliMonth <= 7
                            ? (jalaliMonth - 1) * 31
                            : 186 + (jalaliMonth - 7) * 30;
     const int dayOfYear = before + jalaliDay;
-    if (dayOfYear > 366) {
+    if (dayOfYear > 365 && (dayOfYear != 366 || !IsJalaliLeapYear(jalaliYear))) {
         return {};
     }
     if (dayOfYear > 360) {
