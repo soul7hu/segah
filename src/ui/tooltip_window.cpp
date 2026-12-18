@@ -161,11 +161,18 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     const int holidayGap = std::max(2, static_cast<int>(std::lround(3.0F * s)));
 
     std::vector<DateRow> rows;
-    if (content.showJalali) {
-        rows.push_back({ToPersianDigits(FormatDate(content.jalali)), content.jalaliMonthName});
-    }
+    // The Shahanshahi year is the primary Iranian year. The Solar Hijri year
+    // is shown beside it on the same row because both share the same month/day.
     if (content.hasShahanshahi) {
-        rows.push_back({ToPersianDigits(FormatDate(content.shahanshahi)), content.shahanshahiMonthName});
+        std::wstring yearText =
+            ToPersianDigits(std::to_wstring(content.shahanshahi.year)) + L" شاهنشاهی";
+        if (content.showJalali) {
+            yearText += L" · " + ToPersianDigits(std::to_wstring(content.jalali.year)) + L" ه.خ.";
+        }
+        rows.push_back({std::move(yearText), content.shahanshahiMonthName});
+    } else if (content.showJalali) {
+        rows.push_back({ToPersianDigits(std::to_wstring(content.jalali.year)) + L" ه.خ.",
+                        content.jalaliMonthName});
     }
     if (content.showGregorian) {
         rows.push_back({ToPersianDigits(FormatDate(content.gregorian)), content.gregorianMonthName});
