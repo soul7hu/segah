@@ -1,7 +1,5 @@
 #pragma once
 
-#include "jalali.hpp"
-
 namespace segah {
 
 // The HTML reference uses twelve 30-day months followed by five Gatha days.
@@ -11,38 +9,63 @@ struct ZoroastrianDate {
     int day = 0;    // 1-30, or 1-6 for the Gatha days
 };
 
-inline bool IsJalaliLeapYear(int year) {
-    if (year < 1) {
-        return false;
-    }
-    // Esfand 30 falls in March of the following Gregorian year. Ask the
-    // existing Jalali conversion for the four possible Nowruz-boundary days,
-    // instead of duplicating its leap-year algorithm here.
-    for (int day = 18; day <= 21; ++day) {
-        const Date candidate = GregorianToJalali(year + 622, 3, day);
-        if (candidate.year == year && candidate.month == 12 && candidate.day == 30) {
-            return true;
-        }
-    }
-    return false;
+inline bool IsGregorianLeapYear(int year) {
+    return (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
 }
 
-// Fasli-style seasonal mapping: count real days from 1 Farvardin, then place
-// them into twelve 30-day months followed by the five Gatha days. A sixth
-// epagomenal day exists only in a Jalali leap year.
-inline ZoroastrianDate ToZoroastrian(int jalaliMonth, int jalaliDay, int jalaliYear) {
-    if (jalaliYear < 1 || jalaliMonth < 1 || jalaliMonth > 12 || jalaliDay < 1 ||
-        jalaliDay > 31 || (jalaliMonth >= 7 && jalaliDay > 30)) {
+inline int GregorianDayOfYear(int year, int month, int day) {
+    static constexpr int kMonthDays[] = {
+        31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
+    };
+    int result = day;
+    for (int currentMonth = 1; currentMonth < month; ++currentMonth) {
+        result += kMonthDays[currentMonth - 1];
+    }
+    if (month > 2 && IsGregorianLeapYear(year)) {
+        ++result;
+    }
+    return result;
+}
+
+// Fasli calendar: the year begins on 21 March. It keeps twelve 30-day months
+// and five Gatha days; a sixth Gatha day is added when the following February
+// is a Gregorian leap February. The traditional 30 roj names are unchanged.
+inline ZoroastrianDate ToZoroastrian(int gregorianYear, int gregorianMonth, int gregorianDay) {
+    static constexpr int kMonthDays[] = {
+        31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
+    };
+    if (gregorianYear < 1600 || gregorianMonth < 1 || gregorianMonth > 12 ||
+        gregorianDay < 1) {
         return {};
     }
 
-    // Jalali months 1-6 have 31 days; months 7-12 have 30. This ordinal is
-    // the actual day count since Nowruz, which the Fasli months divide by 30.
-    const int before = jalaliMonth <= 7
-                           ? (jalaliMonth - 1) * 31
-                           : 186 + (jalaliMonth - 7) * 30;
-    const int dayOfYear = before + jalaliDay;
-    if (dayOfYear > 365 && (dayOfYear != 366 || !IsJalaliLeapYear(jalaliYear))) {
+    int maximumDay = kMonthDays[gregorianMonth - 1];
+    if (gregorianMonth == 2 && IsGregorianLeapYear(gregorianYear)) {
+        ++maximumDay;
+    }
+    if (gregorianDay > maximumDay) {
+        return {};
+    }
+
+    const bool onOrAfterNowruz =
+        gregorianMonth > 3 || (gregorianMonth == 3 && gregorianDay >= 21);
+    const int fasliStartYear = onOrAfterNowruz ? gregorianYear : gregorianYear - 1;
+    const int startOrdinal =
+        80 + (IsGregorianLeapYear(fasliStartYear) ? 1 : 0);  // 21 March in that year.
+    const int currentOrdinal =
+        GregorianDayOfYear(gregorianYear, gregorianMonth, gregorianDay);
+
+    int dayOfYear = 0;
+    if (gregorianYear == fasliStartYear) {
+        dayOfYear = currentOrdinal - startOrdinal + 1;
+    } else {
+        const int startGregorianYearLength =
+            IsGregorianLeapYear(fasliStartYear) ? 366 : 365;
+        dayOfYear = startGregorianYearLength - startOrdinal + 1 + currentOrdinal;
+    }
+
+    const int fasliYearLength = IsGregorianLeapYear(fasliStartYear + 1) ? 366 : 365;
+    if (dayOfYear < 1 || dayOfYear > fasliYearLength) {
         return {};
     }
     if (dayOfYear > 360) {
