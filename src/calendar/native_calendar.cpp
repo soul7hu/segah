@@ -150,7 +150,7 @@ bool SameEventTitle(const std::wstring& left, const std::wstring& right) {
 
 namespace {
 void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options) {
-    const ZoroastrianDate zoro = ToZoroastrian(content.jalali.month, content.jalali.day);
+    const ZoroastrianDate zoro = ToZoroastrian(content.jalali.month, content.jalali.day, content.jalali.year);
 
     content.ancientLine.clear();
     if (options.ancientDate && zoro.month == 13) {
@@ -172,10 +172,11 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
         // epagomenal day reuses the fifth Gatha's explanatory text.
         const int entry =
             zoro.month == 13 ? 30 + (zoro.day > 5 ? 4 : zoro.day - 1) : zoro.day - 1;
-        if (options.dayMeaning && !(zoro.month == 13 && zoro.day == 6)) {
+        const bool sixthEpagomenalDay = zoro.month == 13 && zoro.day == 6;
+        if (options.dayMeaning && !sixthEpagomenalDay) {
             content.meaningLine = kDayMeanings[entry];
         }
-        if (options.reflection) {
+        if (options.reflection && !sixthEpagomenalDay) {
             content.reflectionLine = kDayReflections[entry];
         }
 
