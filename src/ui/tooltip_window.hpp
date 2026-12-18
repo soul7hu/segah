@@ -103,6 +103,7 @@ private:
     // The clickable "درباره سه‌گاه" row at the bottom of the card.
     RECT aboutRect_{};
     bool hoveredAbout_ = false;
+    bool expanded_ = false;
     std::function<void()> aboutHandler_;
 
     PopoverContent lastContent_;
