@@ -128,11 +128,11 @@ const DisplayFlag kDisplayFlags[] = {
     {L"ShowEvents", &CalendarDisplayOptions::events, true},
     {L"ShowSeason", &CalendarDisplayOptions::season, false},
     {L"ShowTwilight", &CalendarDisplayOptions::twilight, false},
-    {L"SiteAncient", &CalendarDisplayOptions::siteAncient, false},
-    {L"SitePahlavi", &CalendarDisplayOptions::sitePahlavi, false},
+    {L"SiteAncient", &CalendarDisplayOptions::siteAncient, true},
+    {L"SitePahlavi", &CalendarDisplayOptions::sitePahlavi, true},
     {L"SiteWorld", &CalendarDisplayOptions::siteWorld, false},
     {L"SiteShia", &CalendarDisplayOptions::siteShia, false},
-    {L"SiteUprising", &CalendarDisplayOptions::siteUprising, false},
+    {L"SiteUprising", &CalendarDisplayOptions::siteUprising, true},
     {L"SiteOther", &CalendarDisplayOptions::siteOther, false},
 };
 DWORD ReadNumberSetting(const wchar_t* name, DWORD fallback) {
