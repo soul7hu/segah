@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+
 // Traditional day-name meanings and optional daily reflections.
 // These are presentation text, not date-conversion data.
 namespace segah {
@@ -86,8 +88,6 @@ inline const wchar_t* const kDayReflections[] = {
 // Excludes 372 augmented entries identified as scraped from gahshomar.app
 // until their redistribution terms are confirmed. Notes and source-site prose are not embedded.
 // 367 records remain after alternate-date, built-in-festival and duplicate filtering.
-#include <cstddef>
-
 struct SiteEvent {
     char system;  // 's' solar/Jalali, 'g' Gregorian, 'l' lunar/Hijri
     unsigned char type;  // 0 ancient, 1 pahlavi, 2 world, 3 shia, 4 uprising, 5 other
