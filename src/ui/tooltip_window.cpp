@@ -161,11 +161,15 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     const int holidayGap = std::max(2, static_cast<int>(std::lround(3.0F * s)));
 
     std::vector<DateRow> rows;
-    rows.push_back({ToPersianDigits(FormatDate(content.jalali)), content.jalaliMonthName});
+    if (content.showJalali) {
+        rows.push_back({ToPersianDigits(FormatDate(content.jalali)), content.jalaliMonthName});
+    }
     if (content.hasShahanshahi) {
         rows.push_back({ToPersianDigits(FormatDate(content.shahanshahi)), content.shahanshahiMonthName});
     }
-    rows.push_back({ToPersianDigits(FormatDate(content.gregorian)), content.gregorianMonthName});
+    if (content.showGregorian) {
+        rows.push_back({ToPersianDigits(FormatDate(content.gregorian)), content.gregorianMonthName});
+    }
     if (content.hasHijri) {
         rows.push_back({ToPersianDigits(FormatDate(content.hijri)), content.hijriMonthName});
     }
@@ -239,6 +243,13 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
             events.push_back(occasion);
         }
     }
+    if (!content.details.empty()) {
+        if (expanded_) {
+            events.insert(events.end(), content.details.begin(), content.details.end());
+        }
+        events.push_back({expanded_ ? L"بستن ▴" : L"بیشتر بخوانید ▾", L"segah:details", false});
+    }
+
     const int maximumBodyWidth = std::min(
         std::max(minimumBodyWidth, static_cast<int>(std::lround(340.0F * s))),
         std::max(minimumBodyWidth, static_cast<int>(monitor.right - monitor.left) - (margin * 4)));
@@ -269,6 +280,9 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     const int infoGap = std::max(2, static_cast<int>(std::lround(3.0F * s)));
     std::vector<std::wstring> infoLines;
     if (!content.ancientLine.empty()) infoLines.push_back(content.ancientLine);
+    if (!content.meaningLine.empty()) infoLines.push_back(content.meaningLine);
+    if (!content.seasonLine.empty()) infoLines.push_back(content.seasonLine);
+    if (!content.reflectionLine.empty()) infoLines.push_back(content.reflectionLine);
     if (!content.sunLine.empty()) infoLines.push_back(content.sunLine);
     std::vector<Microsoft::WRL::ComPtr<IDWriteTextLayout>> infoLayouts;
     std::vector<int> infoHeights;
@@ -741,6 +755,15 @@ void TooltipWindow::HandleClick(POINT screenPoint) {
         return;
     }
     const LinkHit& link = links_[static_cast<size_t>(hit)];
+    if (link.url == L"segah:details") {
+        expanded_ = !expanded_;
+        hoveredLink_ = -1;
+        Refresh();
+        return;
+    }
+    if (link.url == L"segah:none") {
+        return;
+    }
     const std::wstring url = link.url.empty() ? GoogleSearchUrl(link.text) : link.url;
     if (!url.empty()) {
         ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -847,6 +870,7 @@ bool TooltipWindow::Show(const PopoverContent& content, const RECT& clock, const
     lastDpi_ = dpi;
     hoveredLink_ = -1;
     hoveredAbout_ = false;
+    expanded_ = false;
     if (!Render(content, clock, monitor, dpi)) {
         return false;
     }
