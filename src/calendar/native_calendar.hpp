@@ -19,6 +19,21 @@ struct CalendarDisplayOptions {
     int sunPlace = 0;
     bool iranianOnly = true;
     bool officialHolidays = true;
+    bool jalali = true;
+    bool gregorian = true;
+    bool dayMeaning = true;
+    bool reflection = false;
+    bool monthLink = true;
+    bool events = true;
+    bool details = true;
+    bool season = false;
+    bool twilight = false;
+    bool siteAncient = false;
+    bool sitePahlavi = false;
+    bool siteWorld = false;
+    bool siteShia = false;
+    bool siteUprising = false;
+    bool siteOther = false;
 };
 
 inline bool SameOptions(const CalendarDisplayOptions& a, const CalendarDisplayOptions& b) {
@@ -26,7 +41,14 @@ inline bool SameOptions(const CalendarDisplayOptions& a, const CalendarDisplayOp
            a.ancientDate == b.ancientDate && a.ancientFestivals == b.ancientFestivals &&
            a.strictBastani == b.strictBastani && a.gahambars == b.gahambars &&
            a.sun == b.sun && a.sunPlace == b.sunPlace && a.iranianOnly == b.iranianOnly &&
-           a.officialHolidays == b.officialHolidays;
+           a.officialHolidays == b.officialHolidays && a.jalali == b.jalali &&
+           a.gregorian == b.gregorian && a.dayMeaning == b.dayMeaning &&
+           a.reflection == b.reflection && a.monthLink == b.monthLink &&
+           a.events == b.events && a.details == b.details && a.season == b.season &&
+           a.twilight == b.twilight && a.siteAncient == b.siteAncient &&
+           a.sitePahlavi == b.sitePahlavi && a.siteWorld == b.siteWorld &&
+           a.siteShia == b.siteShia && a.siteUprising == b.siteUprising &&
+           a.siteOther == b.siteOther;
 }
 
 struct PopoverContent {
@@ -43,6 +65,12 @@ struct PopoverContent {
     std::wstring weekday;
     std::wstring ancientLine;
     std::wstring sunLine;
+    std::wstring meaningLine;
+    std::wstring seasonLine;
+    std::wstring reflectionLine;
+    std::vector<Occasion> details;  // shown only after "read more"
+    bool showJalali = true;
+    bool showGregorian = true;
     std::vector<Occasion> occasions;
     bool holiday = false;
     bool holidayKnown = false;
