@@ -1,6 +1,7 @@
 #include "native_calendar.hpp"
 #include <windows.h>
 
+#include <algorithm>
 #include <cwctype>
 
 #include "jalali.hpp"
@@ -310,7 +311,7 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
         }
     }
 
-    // Optional events generated from a licensed/authorized calendar_events.js.
+    // Embedded offline events supplement the online time.ir event list.
     const bool wanted[] = {options.siteAncient, options.sitePahlavi, options.siteWorld,
                            options.siteShia, options.siteUprising, options.siteOther};
     bool anySiteEvents = false;
