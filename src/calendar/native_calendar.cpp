@@ -1,12 +1,13 @@
 #include "native_calendar.hpp"
 #include <windows.h>
 
+#include <cwctype>
+
 #include "jalali.hpp"
 #include "solar.hpp"
 #include <utility>
 #include "zoroastrian.hpp"
 #include "zoroastrian_data.hpp"
-#include "site_events.hpp"
 
 namespace segah {
 namespace {
@@ -100,6 +101,50 @@ Date LocalGregorian() {
     };
 }
 
+
+bool IsEventIgnorable(wchar_t ch) {
+    if (std::iswspace(static_cast<wint_t>(ch)) != 0) return true;
+    if (ch == 0x00A0 || (ch >= 0x2000 && ch <= 0x200A) || ch == 0x202F ||
+        ch == 0x200B || ch == 0x200C || ch == 0x200D || ch == 0x0640 ||
+        (ch >= 0x064B && ch <= 0x065F) || ch == 0x0670) return true;
+    switch (ch) {
+        case L',': case 0x060C: case L';': case 0x061B: case L':':
+        case L'.': case 0x06D4: case L'!': case 0x061F: case L'?':
+        case L'-': case 0x2013: case 0x2014: case L'/': case L'\\':
+        case L'(': case L')': case L'[': case L']': case L'{': case L'}':
+        case L'\'': case L'"': case 0x00AB: case 0x00BB:
+            return true;
+        default:
+            return false;
+    }
+}
+
+std::wstring NormalizeEventTitle(const std::wstring& title) {
+    std::wstring normalized;
+    normalized.reserve(title.size());
+    for (wchar_t ch : title) {
+        if (IsEventIgnorable(ch)) continue;
+        if (ch == 0x064A) ch = 0x06CC;  // Arabic yeh -> Persian yeh
+        if (ch == 0x0643) ch = 0x06A9;  // Arabic kaf -> Persian kaf
+        if (ch >= 0x0660 && ch <= 0x0669) ch = L'0' + (ch - 0x0660);
+        if (ch >= 0x06F0 && ch <= 0x06F9) ch = L'0' + (ch - 0x06F0);
+        if (ch >= L'A' && ch <= L'Z') ch = ch - L'A' + L'a';
+        normalized.push_back(ch);
+    }
+    return normalized;
+}
+
+bool SameEventTitle(const std::wstring& left, const std::wstring& right) {
+    const std::wstring a = NormalizeEventTitle(left);
+    const std::wstring b = NormalizeEventTitle(right);
+    if (a.empty() || b.empty()) return false;
+    if (a == b) return true;
+    // Allow one title to carry a longer descriptive suffix, but avoid matching
+    // short common words such as "روز" or "جشن".
+    return std::min(a.size(), b.size()) >= 7 &&
+           (a.find(b) != std::wstring::npos || b.find(a) != std::wstring::npos);
+}
+
 }  // namespace
 
 namespace {
@@ -165,8 +210,7 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
             return;
         }
         for (const Occasion& item : content.occasions) {
-            if (item.text.find(text) != std::wstring::npos ||
-                text.find(item.text) != std::wstring::npos) {
+            if (SameEventTitle(item.text, text)) {
                 return;
             }
         }
@@ -292,7 +336,7 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
 
         bool duplicate = false;
         for (const Occasion& item : content.occasions) {
-            if (item.text.find(event.title) != std::wstring::npos) {
+            if (SameEventTitle(item.text, event.title)) {
                 duplicate = true;
                 break;
             }
