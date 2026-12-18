@@ -111,7 +111,6 @@ void RememberStartAtLogon(bool enabled) {
 
 struct DisplayFlag { const wchar_t* name; bool CalendarDisplayOptions::*field; bool fallback; };
 const DisplayFlag kDisplayFlags[] = {
-    {L"ShowShahanshahi", &CalendarDisplayOptions::shahanshahi, true},
     {L"ShowHijri", &CalendarDisplayOptions::hijri, false},
     {L"AncientDate", &CalendarDisplayOptions::ancientDate, true},
     {L"AncientFestivals", &CalendarDisplayOptions::ancientFestivals, true},
@@ -793,10 +792,9 @@ void ClockApp::ShowTrayMenu() {
     ResetHover();
     HMENU menu=CreatePopupMenu(), dates=CreatePopupMenu(), cities=CreatePopupMenu(), events=CreatePopupMenu();
     if(!menu||!dates||!cities||!events){if(menu)DestroyMenu(menu);if(dates)DestroyMenu(dates);if(cities)DestroyMenu(cities);if(events)DestroyMenu(events);menuOpen_=false;return;}
-    AppendMenuW(dates,MF_STRING|(display_.shahanshahi?MF_CHECKED:0),kTrayShahanshahiCommand,L"تاریخ شاهنشاهی");
     AppendMenuW(dates,MF_STRING|(display_.hijri?MF_CHECKED:0),kTrayHijriCommand,L"تاریخ قمری");
     AppendMenuW(dates,MF_STRING|(display_.ancientDate?MF_CHECKED:0),kTrayAncientCommand,L"گاه‌شماری باستانی و نام روز");
-    AppendMenuW(dates,MF_STRING|(display_.jalali?MF_CHECKED:0),kTrayJalaliCommand,L"تاریخ خورشیدی");
+    AppendMenuW(dates,MF_STRING|(display_.jalali?MF_CHECKED:0),kTrayJalaliCommand,L"نمایش سال خورشیدی کنار شاهنشاهی");
     AppendMenuW(dates,MF_STRING|(display_.gregorian?MF_CHECKED:0),kTrayGregorianCommand,L"تاریخ میلادی");
     AppendMenuW(dates,MF_STRING|(display_.dayMeaning?MF_CHECKED:0),kTrayDayMeaningCommand,L"معنای نام روز");
     AppendMenuW(dates,MF_STRING|(display_.reflection?MF_CHECKED:0),kTrayReflectionCommand,L"اندیشه روز");
@@ -837,7 +835,6 @@ void ClockApp::ShowTrayMenu() {
     if(command==kTrayAboutCommand){ShowAbout();return;}
     if(command==kTrayExitCommand){Shutdown();return;}
     bool changed=true;
-    if(command==kTrayShahanshahiCommand)display_.shahanshahi=!display_.shahanshahi;
     else if(command==kTrayHijriCommand)display_.hijri=!display_.hijri;
     else if(command==kTrayAncientCommand)display_.ancientDate=!display_.ancientDate;
     else if(command==kTraySunCommand)display_.sun=!display_.sun;
