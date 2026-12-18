@@ -154,10 +154,10 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
 
     content.ancientLine.clear();
     if (options.ancientDate && zoro.month == 13) {
-        content.ancientLine = std::wstring(L"باستانی: ") + GathaDayName(zoro.day);
+        content.ancientLine = std::wstring(L"زرتشتی (فصلی): ") + GathaDayName(zoro.day);
     } else if (options.ancientDate && zoro.month != 0) {
         content.ancientLine =
-            L"باستانی: " + ToPersianDigits(std::to_wstring(zoro.day)) + L" " +
+            L"زرتشتی (فصلی): " + ToPersianDigits(std::to_wstring(zoro.day)) + L" " +
             ZoroastrianMonthName(zoro.month) + L"، روز " + ZoroastrianDayName(zoro.day);
     }
 
