@@ -120,6 +120,21 @@ const DisplayFlag kDisplayFlags[] = {
     {L"SunTimes", &CalendarDisplayOptions::sun, true},
     {L"IranianOnly", &CalendarDisplayOptions::iranianOnly, true},
     {L"OfficialHolidays", &CalendarDisplayOptions::officialHolidays, true},
+    {L"ShowJalali", &CalendarDisplayOptions::jalali, true},
+    {L"ShowGregorian", &CalendarDisplayOptions::gregorian, true},
+    {L"ShowDayMeaning", &CalendarDisplayOptions::dayMeaning, true},
+    {L"ShowReflection", &CalendarDisplayOptions::reflection, false},
+    {L"ShowDetails", &CalendarDisplayOptions::details, true},
+    {L"ShowMonthLink", &CalendarDisplayOptions::monthLink, true},
+    {L"ShowEvents", &CalendarDisplayOptions::events, true},
+    {L"ShowSeason", &CalendarDisplayOptions::season, false},
+    {L"ShowTwilight", &CalendarDisplayOptions::twilight, false},
+    {L"SiteAncient", &CalendarDisplayOptions::siteAncient, false},
+    {L"SitePahlavi", &CalendarDisplayOptions::sitePahlavi, false},
+    {L"SiteWorld", &CalendarDisplayOptions::siteWorld, false},
+    {L"SiteShia", &CalendarDisplayOptions::siteShia, false},
+    {L"SiteUprising", &CalendarDisplayOptions::siteUprising, false},
+    {L"SiteOther", &CalendarDisplayOptions::siteOther, false},
 };
 DWORD ReadNumberSetting(const wchar_t* name, DWORD fallback) {
     HKEY key=nullptr;
@@ -176,7 +191,10 @@ bool SameContent(const PopoverContent& a, const PopoverContent& b) {
            SameDate(a.hijri,b.hijri) && SameDate(a.shahanshahi,b.shahanshahi) &&
            a.jalaliMonthName==b.jalaliMonthName && a.gregorianMonthName==b.gregorianMonthName &&
            a.hijriMonthName==b.hijriMonthName && a.shahanshahiMonthName==b.shahanshahiMonthName &&
-           a.weekday==b.weekday && a.ancientLine==b.ancientLine && a.sunLine==b.sunLine;
+           a.weekday==b.weekday && a.ancientLine==b.ancientLine && a.sunLine==b.sunLine &&
+           a.meaningLine==b.meaningLine && a.seasonLine==b.seasonLine &&
+           a.reflectionLine==b.reflectionLine && a.showJalali==b.showJalali &&
+           a.showGregorian==b.showGregorian && SameOccasions(a.details,b.details);
 }
 
 bool SameDate(const Date& a, const Date& b) {
@@ -778,6 +796,14 @@ void ClockApp::ShowTrayMenu() {
     AppendMenuW(dates,MF_STRING|(display_.shahanshahi?MF_CHECKED:0),kTrayShahanshahiCommand,L"تاریخ شاهنشاهی");
     AppendMenuW(dates,MF_STRING|(display_.hijri?MF_CHECKED:0),kTrayHijriCommand,L"تاریخ قمری");
     AppendMenuW(dates,MF_STRING|(display_.ancientDate?MF_CHECKED:0),kTrayAncientCommand,L"گاه‌شماری باستانی و نام روز");
+    AppendMenuW(dates,MF_STRING|(display_.jalali?MF_CHECKED:0),kTrayJalaliCommand,L"تاریخ خورشیدی");
+    AppendMenuW(dates,MF_STRING|(display_.gregorian?MF_CHECKED:0),kTrayGregorianCommand,L"تاریخ میلادی");
+    AppendMenuW(dates,MF_STRING|(display_.dayMeaning?MF_CHECKED:0),kTrayDayMeaningCommand,L"معنای نام روز");
+    AppendMenuW(dates,MF_STRING|(display_.reflection?MF_CHECKED:0),kTrayReflectionCommand,L"اندیشه روز");
+    AppendMenuW(dates,MF_STRING|(display_.details?MF_CHECKED:0),kTrayDetailsCommand,L"بیشتر بخوانید");
+    AppendMenuW(dates,MF_STRING|(display_.monthLink?MF_CHECKED:0),kTrayMonthLinkCommand,L"پیوند ماه با امشاسپندان");
+    AppendMenuW(dates,MF_STRING|(display_.season?MF_CHECKED:0),kTraySeasonCommand,L"فصل و برج خورشید");
+    AppendMenuW(dates,MF_STRING|(display_.twilight?MF_CHECKED:0),kTrayTwilightCommand,L"سپیده‌دم، ظهر و شفق");
     AppendMenuW(dates,MF_STRING|(display_.sun?MF_CHECKED:0),kTraySunCommand,L"طلوع و غروب خورشید");
     const auto& places=SunPlaces();
     for(size_t i=0;i<places.size();++i)AppendMenuW(cities,MF_STRING|(display_.sunPlace==static_cast<int>(i)?MF_CHECKED:0),kTrayCityBaseCommand+static_cast<UINT>(i),places[i].name);
@@ -786,6 +812,13 @@ void ClockApp::ShowTrayMenu() {
     AppendMenuW(events,MF_STRING|(display_.strictBastani?MF_CHECKED:0),kTrayStrictCommand,L"جشن‌ها بر پایه گاه‌شماری باستانی");
     AppendMenuW(events,MF_STRING|(display_.gahambars?MF_CHECKED:0),kTrayGahambarCommand,L"گاهنبارها");
     AppendMenuW(events,MF_STRING|(display_.officialHolidays?MF_CHECKED:0),kTrayHolidaysCommand,L"نمایش تعطیلات رسمی");
+    AppendMenuW(events,MF_STRING|(display_.events?MF_CHECKED:0),kTrayEventsCommand,L"مناسبت‌های time.ir");
+    AppendMenuW(events,MF_STRING|(display_.siteAncient?MF_CHECKED:0),kTraySiteAncientCommand,L"منبع تقویم: باستانی");
+    AppendMenuW(events,MF_STRING|(display_.sitePahlavi?MF_CHECKED:0),kTraySitePahlaviCommand,L"منبع تقویم: پهلوی");
+    AppendMenuW(events,MF_STRING|(display_.siteWorld?MF_CHECKED:0),kTraySiteWorldCommand,L"منبع تقویم: جهانی");
+    AppendMenuW(events,MF_STRING|(display_.siteShia?MF_CHECKED:0),kTraySiteShiaCommand,L"منبع تقویم: قمری (شیعه)");
+    AppendMenuW(events,MF_STRING|(display_.siteUprising?MF_CHECKED:0),kTraySiteUprisingCommand,L"منبع تقویم: خیزش‌ها و سوگواری‌ها");
+    AppendMenuW(events,MF_STRING|(display_.siteOther?MF_CHECKED:0),kTraySiteOtherCommand,L"منبع تقویم: سایر");
     AppendMenuW(menu,MF_STRING|(StartupEntryEnabled()?MF_CHECKED:0),kTrayStartupCommand,L"\u200EStart with Windows");
     AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
     AppendMenuW(menu,MF_POPUP,reinterpret_cast<UINT_PTR>(dates),L"تاریخ‌ها");
@@ -813,6 +846,21 @@ void ClockApp::ShowTrayMenu() {
     else if(command==kTrayStrictCommand)display_.strictBastani=!display_.strictBastani;
     else if(command==kTrayGahambarCommand)display_.gahambars=!display_.gahambars;
     else if(command==kTrayHolidaysCommand)display_.officialHolidays=!display_.officialHolidays;
+    else if(command==kTrayJalaliCommand)display_.jalali=!display_.jalali;
+    else if(command==kTrayGregorianCommand)display_.gregorian=!display_.gregorian;
+    else if(command==kTrayDayMeaningCommand)display_.dayMeaning=!display_.dayMeaning;
+    else if(command==kTrayReflectionCommand)display_.reflection=!display_.reflection;
+    else if(command==kTrayDetailsCommand)display_.details=!display_.details;
+    else if(command==kTrayMonthLinkCommand)display_.monthLink=!display_.monthLink;
+    else if(command==kTrayEventsCommand)display_.events=!display_.events;
+    else if(command==kTraySiteAncientCommand)display_.siteAncient=!display_.siteAncient;
+    else if(command==kTraySitePahlaviCommand)display_.sitePahlavi=!display_.sitePahlavi;
+    else if(command==kTraySiteWorldCommand)display_.siteWorld=!display_.siteWorld;
+    else if(command==kTraySiteShiaCommand)display_.siteShia=!display_.siteShia;
+    else if(command==kTraySiteUprisingCommand)display_.siteUprising=!display_.siteUprising;
+    else if(command==kTraySiteOtherCommand)display_.siteOther=!display_.siteOther;
+    else if(command==kTraySeasonCommand)display_.season=!display_.season;
+    else if(command==kTrayTwilightCommand)display_.twilight=!display_.twilight;
     else if(command>=kTrayCityBaseCommand&&command<kTrayCityBaseCommand+places.size())display_.sunPlace=static_cast<int>(command-kTrayCityBaseCommand);
     else changed=false;
     if(changed){SaveDisplayOptions(display_);contentDayValid_=false;RefreshPopoverContent(calendar_.Snapshot());}
