@@ -167,7 +167,7 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         std::wstring yearText =
             ToPersianDigits(std::to_wstring(content.shahanshahi.year)) + L" شاهنشاهی";
         if (content.showJalali) {
-            yearText += L" · تقویم جلالی: " + ToPersianDigits(std::to_wstring(content.jalali.year)) + L" ه.خ.";
+            yearText += L" · " + ToPersianDigits(std::to_wstring(content.jalali.year)) + L" ه.خ.";
         }
         rows.push_back({std::move(yearText), content.shahanshahiMonthName});
     } else if (content.showJalali) {
@@ -258,7 +258,7 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     }
 
     const int maximumBodyWidth = std::min(
-        std::max(minimumBodyWidth, static_cast<int>(std::lround(340.0F * s))),
+        std::max(minimumBodyWidth, static_cast<int>(std::lround(400.0F * s))),
         std::max(minimumBodyWidth, static_cast<int>(monitor.right - monitor.left) - (margin * 4)));
     const int bodyWidth = maximumBodyWidth;
 
@@ -536,7 +536,7 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     const float dayColumnGap = std::max(3.0F, 6.0F * s);
     const float dayColumnWidth = (dayTextWidth > 0.0F ? dayTextWidth : 24.0F * s) + dayColumnGap;
     const float contentLeft = left + dayColumnWidth;
-    const float dateColumnWidth = 90.0F * s;
+    const float dateColumnWidth = 190.0F * s;
     const float columnGap = 8.0F * s;
     const float monthColumnWidth = std::max(1.0F, static_cast<float>(bodyWidth - (padding * 2)) -
                                                       dayColumnWidth - dateColumnWidth - columnGap);
