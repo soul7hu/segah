@@ -368,7 +368,9 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         contentHeight += noteGap + noteHeight;
     }
     if (!infoLayouts.empty()) {
-        contentHeight += infoGap + infoHeight;
+        // Each rendered info line receives its own gap; include every one in
+        // the measured card height so the final lines and footer cannot overlap.
+        contentHeight += (infoGap * static_cast<int>(infoLayouts.size())) + infoHeight;
     }
     if (!eventLayouts.empty()) {
         // The events sit between the separator and the footer with the same
