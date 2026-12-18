@@ -120,7 +120,7 @@ const DisplayFlag kDisplayFlags[] = {
     {L"IranianOnly", &CalendarDisplayOptions::iranianOnly, true},
     {L"OfficialHolidays", &CalendarDisplayOptions::officialHolidays, true},
     {L"ShowJalali", &CalendarDisplayOptions::jalali, true},
-    {L"ShowGregorian", &CalendarDisplayOptions::gregorian, true},
+    {L"ShowGregorian", &CalendarDisplayOptions::gregorian, false},
     {L"ShowDayMeaning", &CalendarDisplayOptions::dayMeaning, true},
     {L"ShowReflection", &CalendarDisplayOptions::reflection, false},
     {L"ShowDetails", &CalendarDisplayOptions::details, true},
