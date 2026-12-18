@@ -38,7 +38,34 @@ SunTimes ComputeSunTimes(const Date& date,const GeoPlace& place){
  const double ha=std::acos(cosH)/kDeg,noon=720.0-4.0*place.longitude-eq,offset=place.utcOffsetHours*60.0;
  r.sunriseMinutes=static_cast<int>(std::lround(noon-4.0*ha+offset));
  r.sunsetMinutes=static_cast<int>(std::lround(noon+4.0*ha+offset));
- r.dayLengthMinutes=static_cast<int>(std::lround(8.0*ha));r.valid=true;return r;
+ r.dayLengthMinutes=static_cast<int>(std::lround(8.0*ha));
+ r.valid=true;
+ r.noonMinutes=static_cast<int>(std::lround(noon+offset));
+ // Civil twilight is defined by the Sun's centre at -6 degrees altitude.
+ const double cosCivil=std::cos(96.0*kDeg)/(std::cos(lat)*std::cos(dec))-std::tan(lat)*std::tan(dec);
+ if(cosCivil>=-1.0&&cosCivil<=1.0){
+  const double civil=std::acos(cosCivil)/kDeg;
+  r.dawnMinutes=static_cast<int>(std::lround(noon-4.0*civil+offset));
+  r.duskMinutes=static_cast<int>(std::lround(noon+4.0*civil+offset));
+  r.twilightValid=true;
+ }
+ return r;
+}
+std::wstring SolarSeasonLine(const Date& date){
+ if(date.year<1600||date.month<1||date.month>12||date.day<1||date.day>31)return L"";
+ const double t=(JulianDay(date.year,date.month,date.day)+0.5-2451545.0)/36525.0;
+ const double l0=Wrap(280.46646+t*(36000.76983+t*0.0003032));
+ const double m=(357.52911+t*(35999.05029-0.0001537*t))*kDeg;
+ const double c=std::sin(m)*(1.914602-t*0.004817)+std::sin(2*m)*0.019993;
+ const double longitude=Wrap(l0+c-0.00569);
+ static const wchar_t* seasons[]={L"بهار",L"تابستان",L"پاییز",L"زمستان"};
+ static const wchar_t* signs[]={L"حمل",L"ثور",L"جوزا",L"سرطان",L"اسد",L"سنبله",L"میزان",L"عقرب",L"قوس",L"جدی",L"دلو",L"حوت"};
+ static const wchar_t* months[]={L"فروردین",L"اردیبهشت",L"خرداد",L"تیر",L"امرداد",L"شهریور",L"مهر",L"آبان",L"آذر",L"دی",L"بهمن",L"اسفند"};
+ const int sign=static_cast<int>(longitude/30.0)%12;
+ const int quarter=static_cast<int>(longitude/90.0)%4;
+ const double into=std::fmod(longitude,90.0);
+ const wchar_t* phase=into<30.0?L"آغازِ ":into<60.0?L"میانهٔ ":L"پایانِ ";
+ return std::wstring(phase)+seasons[quarter]+L" · برجِ "+signs[sign]+L" ("+months[sign]+L")";
 }
 std::wstring FormatClock(int minutes){minutes%=1440;if(minutes<0)minutes+=1440;wchar_t b[16]{};swprintf_s(b,L"%02d:%02d",minutes/60,minutes%60);return ToPersianDigits(b);}
 }
