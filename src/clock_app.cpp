@@ -616,7 +616,10 @@ void ClockApp::OnPoll() {
     }
 
     SuppressNativeClockTooltip(placement_);
-    if (!TaskbarIsUnderClock(placement_)) {
+    // Once the pointer has entered our own card, Windows may report the
+    // card (rather than the taskbar) at the clock's screen point. Do not let
+    // that transient hit-test result dismiss the card while it is being read.
+    if (!TaskbarIsUnderClock(placement_) && !overPopover && !nearAbout) {
         ResetHover();
         return;
     }
