@@ -835,7 +835,7 @@ void ClockApp::ShowTrayMenu() {
     if(command==kTrayAboutCommand){ShowAbout();return;}
     if(command==kTrayExitCommand){Shutdown();return;}
     bool changed=true;
-    else if(command==kTrayHijriCommand)display_.hijri=!display_.hijri;
+    if(command==kTrayHijriCommand)display_.hijri=!display_.hijri;
     else if(command==kTrayAncientCommand)display_.ancientDate=!display_.ancientDate;
     else if(command==kTraySunCommand)display_.sun=!display_.sun;
     else if(command==kTrayIranianOnlyCommand)display_.iranianOnly=!display_.iranianOnly;
