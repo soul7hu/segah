@@ -167,7 +167,7 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         std::wstring yearText =
             ToPersianDigits(std::to_wstring(content.shahanshahi.year)) + L" شاهنشاهی";
         if (content.showJalali) {
-            yearText += L" · " + ToPersianDigits(std::to_wstring(content.jalali.year)) + L" ه.خ.";
+            yearText += L" · تقویم جلالی: " + ToPersianDigits(std::to_wstring(content.jalali.year)) + L" ه.خ.";
         }
         rows.push_back({std::move(yearText), content.shahanshahiMonthName});
     } else if (content.showJalali) {
