@@ -150,7 +150,7 @@ bool SameEventTitle(const std::wstring& left, const std::wstring& right) {
 
 namespace {
 void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options) {
-    const ZoroastrianDate zoro = ToZoroastrian(content.jalali.month, content.jalali.day, content.jalali.year);
+    const ZoroastrianDate zoro = ToZoroastrian(content.gregorian.year, content.gregorian.month, content.gregorian.day);
 
     content.ancientLine.clear();
     if (options.ancientDate && zoro.month == 13) {
