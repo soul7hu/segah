@@ -1386,7 +1386,8 @@ struct CalendarService::Impl {
         if (!JsonReader(body).Read(root) || !DecodeSnapshotJson(root, result)) {
             return;
         }
-        if (!SameDate(result.gregorian, gregorian) || !SameDate(result.jalali, today)) {
+        // time.ir is authoritative for the Jalali date; the cache is keyed to the physical day.
+        if (!SameDate(result.gregorian, gregorian)) {
             return;
         }
         snapshot = std::move(result);
@@ -1478,7 +1479,7 @@ void CalendarService::RequestToday() {
     if (!impl_->started || impl_->stop) {
         return;
     }
-    if (impl_->snapshot.valid && SameDate(impl_->snapshot.jalali, today)) {
+    if (impl_->snapshot.valid && SameDate(impl_->snapshot.gregorian, gregorian)) {
         return;
     }
     if ((impl_->pending || impl_->busy) && SameDate(impl_->pendingDate, today)) {
