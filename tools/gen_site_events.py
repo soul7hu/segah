@@ -114,7 +114,7 @@ def main(source_path):
             or not 1 <= month <= 12
             or not 1 <= day <= 31
             or event.get("convention") in ("same-number", "bastani")
-            or any(token in key(title) for token in BUILT_IN)
+            or any(key(token) in key(title) for token in BUILT_IN)
         ):
             dropped += 1
             continue
