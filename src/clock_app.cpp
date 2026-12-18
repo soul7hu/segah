@@ -160,6 +160,23 @@ CalendarDisplayOptions LoadDisplayOptions() {
     CalendarDisplayOptions o;
     for(const auto& f:kDisplayFlags)o.*(f.field)=ReadSetting(f.name,f.fallback?1:0);
     o.sunPlace=static_cast<int>(ReadNumberSetting(L"SunCity",0));
+
+    // One-time migration for the Shahanshahi-first layout and the expanded
+    // Iranian event catalogue. Keep the Jalali year visible, remove the
+    // duplicate Gregorian row, and enable the newly bundled Iranian records.
+    if (ReadNumberSetting(L"CalendarLayoutVersion", 0) < 2) {
+        o.jalali = true;
+        o.gregorian = false;
+        o.siteAncient = true;
+        o.sitePahlavi = true;
+        o.siteUprising = true;
+        WriteSetting(L"ShowJalali", 1);
+        WriteSetting(L"ShowGregorian", 0);
+        WriteSetting(L"SiteAncient", 1);
+        WriteSetting(L"SitePahlavi", 1);
+        WriteSetting(L"SiteUprising", 1);
+        WriteSetting(L"CalendarLayoutVersion", 2);
+    }
     return o;
 }
 void SaveDisplayOptions(const CalendarDisplayOptions& o) {
