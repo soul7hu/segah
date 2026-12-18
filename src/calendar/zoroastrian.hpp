@@ -10,7 +10,8 @@ struct ZoroastrianDate {
 };
 
 inline ZoroastrianDate ToZoroastrian(int jalaliMonth, int jalaliDay) {
-    if (jalaliMonth < 1 || jalaliMonth > 12 || jalaliDay < 1 || jalaliDay > 31) {
+    if (jalaliMonth < 1 || jalaliMonth > 12 || jalaliDay < 1 || jalaliDay > 31 ||
+        (jalaliMonth >= 7 && jalaliDay > 30)) {
         return {};
     }
 
