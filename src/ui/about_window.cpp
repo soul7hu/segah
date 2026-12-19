@@ -572,9 +572,6 @@ LRESULT AboutWindow::HandleMessage(HWND window, UINT message, WPARAM wParam, LPA
         case WM_MOUSEACTIVATE:
             return MA_ACTIVATE;
         case WM_ACTIVATE:
-            if (LOWORD(wParam) == WA_INACTIVE) {
-                Hide();
-            }
             return 0;
         case WM_MOUSEMOVE: {
             POINT point{};
