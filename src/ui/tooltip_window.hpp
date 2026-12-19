@@ -16,7 +16,7 @@ namespace segah {
 // day number and event names. The single "بیشتر بخوانید" footer expands day/month
 // explanations and the nested external-links dropdown. The full About page remains
 // available from the tray menu. Rendering uses Direct2D and DirectComposition.
-//class TooltipWindow {
+class TooltipWindow {
 public:
     TooltipWindow() = default;
     ~TooltipWindow();
