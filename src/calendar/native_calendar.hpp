@@ -68,7 +68,8 @@ struct PopoverContent {
     std::wstring meaningLine;
     std::wstring seasonLine;
     std::wstring reflectionLine;
-    std::vector<Occasion> details;  // shown only after "read more"
+    std::vector<Occasion> details;  // Persian explanations shown after "read more"
+    std::vector<Occasion> links;     // external websites shown inside the "پیوندها" dropdown
     bool showJalali = true;
     bool showGregorian = true;
     std::vector<Occasion> occasions;

@@ -133,8 +133,10 @@ void TooltipWindow::Destroy() {
     device_ = nullptr;
     links_.clear();
     detailsRect_ = {};
+    linksMenuRect_ = {};
     hoveredLink_ = -1;
     hoveredAbout_ = false;
+    linksExpanded_ = false;
 }
 
 bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, const RECT& monitor,
@@ -282,7 +284,9 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     // no answer from time.ir, nothing listed) does not turn it into a different
     // shape. Only a monitor too narrow for that width pulls it back.
     const int bulletSpace = std::max(9, static_cast<int>(std::lround(13.0F * s)));
-    const bool showDetailsButton = !content.details.empty();
+    const bool showDetailsButton = !content.details.empty() || !content.links.empty();
+    const bool showLinksMenu = expanded_ && !content.links.empty();
+    const bool showLinkRows = showLinksMenu && linksExpanded_;
     std::vector<Occasion> events;
     events.reserve(content.occasions.size() + (expanded_ ? content.details.size() : 0));
     for (const Occasion& occasion : content.occasions) {
@@ -388,10 +392,75 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     if (eventLayouts.size() > 1) {
         eventsHeight += eventGap * static_cast<int>(eventLayouts.size() - 1);
     }
+
+    const int dropdownButtonHeight =
+        std::max(32, static_cast<int>(std::lround(38.0F * s)));
     const int detailsButtonHeight =
-        showDetailsButton ? std::max(32, static_cast<int>(std::lround(38.0F * s))) : 0;
+        showDetailsButton ? dropdownButtonHeight : 0;
+    const int linksMenuButtonHeight = showLinksMenu ? dropdownButtonHeight : 0;
+
+    std::vector<EventLayout> linkLayouts;
+    int linkListHeight = 0;
+    if (showLinkRows) {
+        for (const Occasion& link : content.links) {
+            if (link.url.empty() || link.text.empty()) {
+                continue;
+            }
+            EventLayout layout;
+            layout.url = link.url;
+            layout.text = link.text;
+            const float layoutWidth =
+                static_cast<float>(bodyWidth - (padding * 2) - bulletSpace);
+            if (SUCCEEDED(dwriteFactory->CreateTextLayout(
+                    link.text.c_str(), static_cast<UINT32>(link.text.size()),
+                    occasionFormat.Get(), layoutWidth, 4096.0F,
+                    layout.layout.ReleaseAndGetAddressOf())) && layout.layout != nullptr) {
+                DWRITE_TEXT_METRICS metrics{};
+                if (SUCCEEDED(layout.layout->GetMetrics(&metrics))) {
+                    layout.height =
+                        std::max(1, static_cast<int>(std::ceil(metrics.height + 1.0F)));
+                    if (metrics.lineCount > 0) {
+                        std::vector<DWRITE_LINE_METRICS> lines(metrics.lineCount);
+                        UINT32 lineCount = 0;
+                        if (SUCCEEDED(layout.layout->GetLineMetrics(
+                                lines.data(), metrics.lineCount, &lineCount)) && lineCount > 0) {
+                            layout.firstLineCenter =
+                                std::max(4.0F, lines[0].baseline - (4.2F * s));
+                        }
+                    }
+                }
+            }
+            if (layout.height <= 0) {
+                layout.height = std::max(20, static_cast<int>(std::lround(24.0F * s)));
+            }
+            if (layout.firstLineCenter <= 0.0F) {
+                layout.firstLineCenter = 8.0F * s;
+            }
+            linkListHeight += layout.height;
+            linkLayouts.push_back(std::move(layout));
+        }
+    }
+    if (linkLayouts.size() > 1) {
+        linkListHeight += eventGap * static_cast<int>(linkLayouts.size() - 1);
+    }
+
+    // The expanded panel is ordered as: explanatory text, the optional
+    // "پیوندها" dropdown, its link rows (when open), then the close-details row.
+    int eventsSectionHeight = eventsHeight;
+    if (showLinksMenu) {
+        if (eventsSectionHeight > 0) {
+            eventsSectionHeight += eventGap;
+        }
+        eventsSectionHeight += linksMenuButtonHeight;
+        if (!linkLayouts.empty()) {
+            eventsSectionHeight += eventGap + linkListHeight;
+        }
+    }
     if (showDetailsButton) {
-        eventsHeight += detailsButtonHeight + (eventLayouts.empty() ? 0 : eventGap);
+        if (eventsSectionHeight > 0) {
+            eventsSectionHeight += eventGap;
+        }
+        eventsSectionHeight += detailsButtonHeight;
     }
 
     const int aboutHeight = std::max(20, static_cast<int>(std::lround(26.0F * s)));
@@ -415,9 +484,10 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         // the measured card height so the final lines and footer cannot overlap.
         contentHeight += (infoGap * static_cast<int>(infoLayouts.size())) + infoHeight;
     }
-    if (!eventLayouts.empty() || showDetailsButton) {
-        // Events and the independent details button sit above the footer.
-        contentHeight += separatorGap + 1 + padding + eventsHeight;
+    if (eventsSectionHeight > 0) {
+        // Explanations, the links dropdown and the close-details row sit above
+        // the footer. The measurement above accounts for every visible control.
+        contentHeight += separatorGap + 1 + padding + eventsSectionHeight;
     }
     // The About row closes the card, with the same breathing room below it as
     // the rest of the card has at its sides.
@@ -703,7 +773,8 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
 
     links_.clear();
     detailsRect_ = {};
-    if (!eventLayouts.empty() || showDetailsButton) {
+    linksMenuRect_ = {};
+    if (eventsSectionHeight > 0) {
         rowTop += static_cast<float>(separatorGap);
         const float separatorTop = rowTop;
         context->DrawLine(D2D1::Point2F(left, separatorTop), D2D1::Point2F(right, separatorTop),
@@ -711,9 +782,8 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         rowTop += 1.0F + static_cast<float>(padding);
         for (size_t eventIndex = 0; eventIndex < eventLayouts.size(); ++eventIndex) {
             const EventLayout& event = eventLayouts[eventIndex];
-            const bool hovered = static_cast<int>(eventIndex) == hoveredLink_;
             ID2D1Brush* const eventBrush =
-                (event.holiday || hovered) ? holidayBrush.Get() : occasionBrush.Get();
+                event.holiday ? holidayBrush.Get() : occasionBrush.Get();
             context->DrawTextLayout(D2D1::Point2F(left, rowTop), event.layout.Get(),
                                     eventBrush, D2D1_DRAW_TEXT_OPTIONS_NONE);
             const float bulletRadius = std::max(1.5F, 1.9F * s);
@@ -721,23 +791,79 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
             context->FillEllipse(
                 D2D1::Ellipse(D2D1::Point2F(bulletX, rowTop + event.firstLineCenter),
                               bulletRadius, bulletRadius), eventBrush);
-
-            LinkHit hit;
-            hit.rect.left = static_cast<LONG>(left);
-            hit.rect.right = static_cast<LONG>(right);
-            hit.rect.top = static_cast<LONG>(rowTop);
-            hit.rect.bottom = static_cast<LONG>(rowTop + static_cast<float>(event.height));
-            hit.url = event.url;
-            hit.text = event.text;
-            links_.push_back(std::move(hit));
-
             rowTop += static_cast<float>(event.height);
-            if (eventIndex + 1 < eventLayouts.size() || showDetailsButton) {
+            if (eventIndex + 1 < eventLayouts.size() || showLinksMenu || showDetailsButton) {
                 rowTop += static_cast<float>(eventGap);
             }
         }
 
-        // A separate control avoids relying on the occasion-link hit-test path.
+        // The link list is a real dropdown nested inside the expanded details.
+        if (showLinksMenu) {
+            const bool menuHovered = hoveredLink_ == -3;
+            const D2D1_RECT_F menuRect =
+                D2D1::RectF(left + (3.0F * s), rowTop,
+                            right - (3.0F * s),
+                            rowTop + static_cast<float>(linksMenuButtonHeight));
+            const D2D1_ROUNDED_RECT menuShape =
+                D2D1::RoundedRect(menuRect, 7.0F * s, 7.0F * s);
+            Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> menuBrush;
+            if (SUCCEEDED(context->CreateSolidColorBrush(
+                    menuHovered ? Color(235, 222, 203) : Color(246, 239, 228),
+                    menuBrush.ReleaseAndGetAddressOf()))) {
+                context->FillRoundedRectangle(menuShape, menuBrush.Get());
+            }
+            linksMenuRect_.left = static_cast<LONG>(left);
+            linksMenuRect_.right = static_cast<LONG>(right);
+            linksMenuRect_.top = static_cast<LONG>(rowTop);
+            linksMenuRect_.bottom = static_cast<LONG>(rowTop + linksMenuButtonHeight);
+            const wchar_t* const menuLabel =
+                linksExpanded_ ? L"پیوندها  ▴" : L"پیوندها  ▾";
+            const D2D1_RECT_F menuLabelRect =
+                D2D1::RectF(left + (8.0F * s), rowTop,
+                            right - (8.0F * s),
+                            rowTop + static_cast<float>(linksMenuButtonHeight));
+            context->DrawText(menuLabel, static_cast<UINT32>(wcslen(menuLabel)),
+                              aboutFormat.Get(), menuLabelRect,
+                              menuHovered ? holidayBrush.Get() : linkBrush.Get(),
+                              D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+            rowTop += static_cast<float>(linksMenuButtonHeight);
+
+            if (!linkLayouts.empty()) {
+                rowTop += static_cast<float>(eventGap);
+                for (size_t linkIndex = 0; linkIndex < linkLayouts.size(); ++linkIndex) {
+                    const EventLayout& link = linkLayouts[linkIndex];
+                    const bool linkHovered = static_cast<int>(linkIndex) == hoveredLink_;
+                    ID2D1Brush* const linkBrushForRow =
+                        linkHovered ? holidayBrush.Get() : linkBrush.Get();
+                    context->DrawTextLayout(D2D1::Point2F(left, rowTop), link.layout.Get(),
+                                            linkBrushForRow, D2D1_DRAW_TEXT_OPTIONS_NONE);
+                    const float bulletRadius = std::max(1.5F, 1.9F * s);
+                    const float bulletX = right - bulletRadius - (2.0F * s);
+                    context->FillEllipse(
+                        D2D1::Ellipse(D2D1::Point2F(bulletX, rowTop + link.firstLineCenter),
+                                      bulletRadius, bulletRadius), linkBrushForRow);
+
+                    LinkHit hit;
+                    hit.rect.left = static_cast<LONG>(left);
+                    hit.rect.right = static_cast<LONG>(right);
+                    hit.rect.top = static_cast<LONG>(rowTop);
+                    hit.rect.bottom = static_cast<LONG>(rowTop + static_cast<float>(link.height));
+                    hit.url = link.url;
+                    hit.text = link.text;
+                    links_.push_back(std::move(hit));
+
+                    rowTop += static_cast<float>(link.height);
+                    if (linkIndex + 1 < linkLayouts.size()) {
+                        rowTop += static_cast<float>(eventGap);
+                    }
+                }
+            }
+            if (showDetailsButton) {
+                rowTop += static_cast<float>(eventGap);
+            }
+        }
+
+        // Keep the main information expander separate from the nested links menu.
         if (showDetailsButton) {
             const bool detailsHovered = hoveredLink_ == -2;
             const D2D1_RECT_F buttonRect =
@@ -824,6 +950,10 @@ int TooltipWindow::HitTestLink(POINT screenPoint) const {
         PtInRect(&detailsRect_, point) != FALSE) {
         return -2;
     }
+    if (linksMenuRect_.right > linksMenuRect_.left &&
+        PtInRect(&linksMenuRect_, point) != FALSE) {
+        return -3;
+    }
     if (links_.empty()) {
         return -1;
     }
@@ -847,7 +977,8 @@ void TooltipWindow::HandleMouseMove(POINT screenPoint) {
         Refresh();
     }
 
-    SetCursor(LoadCursorW(nullptr, (hit >= 0 || hit == -2 || overAbout) ? IDC_HAND : IDC_ARROW));
+    SetCursor(LoadCursorW(nullptr,
+                          (hit >= 0 || hit == -2 || hit == -3 || overAbout) ? IDC_HAND : IDC_ARROW));
 }
 
 void TooltipWindow::HandleClick(POINT screenPoint) {
@@ -864,6 +995,15 @@ void TooltipWindow::HandleClick(POINT screenPoint) {
     const int hit = HitTestLink(screenPoint);
     if (hit == -2) {
         expanded_ = !expanded_;
+        if (!expanded_) {
+            linksExpanded_ = false;
+        }
+        hoveredLink_ = -1;
+        Refresh();
+        return;
+    }
+    if (hit == -3) {
+        linksExpanded_ = !linksExpanded_;
         hoveredLink_ = -1;
         Refresh();
         return;
@@ -872,10 +1012,10 @@ void TooltipWindow::HandleClick(POINT screenPoint) {
         return;
     }
     const LinkHit& link = links_[static_cast<size_t>(hit)];
-    if (link.url == L"segah:none") {
+    if (link.url.empty()) {
         return;
     }
-    const std::wstring url = link.url.empty() ? GoogleSearchUrl(link.text) : link.url;
+    const std::wstring url = link.url;
     if (!url.empty()) {
         ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     }
@@ -982,6 +1122,7 @@ bool TooltipWindow::Show(const PopoverContent& content, const RECT& clock, const
     hoveredLink_ = -1;
     hoveredAbout_ = false;
     expanded_ = false;
+    linksExpanded_ = false;
     if (!Render(content, clock, monitor, dpi)) {
         return false;
     }

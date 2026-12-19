@@ -93,9 +93,9 @@ private:
     float radius_ = 14.0F;
     float scale_ = 1.0F;
 
-    // One clickable event row of the rendered card, in client coordinates.
-    // url is empty when the occasion has no page of its own, in which case a
-    // click searches its text on Google.
+    // One clickable external link row inside the dedicated "پیوندها" menu.
+    // Event titles and explanatory text are displayed separately and are not
+    // treated as navigation targets.
     struct LinkHit {
         RECT rect{};
         std::wstring url;
@@ -103,12 +103,14 @@ private:
     };
     std::vector<LinkHit> links_;
     RECT detailsRect_{};
+    RECT linksMenuRect_{};
     int hoveredLink_ = -1;
 
     // The clickable "درباره سه‌گاه" row at the bottom of the card.
     RECT aboutRect_{};
     bool hoveredAbout_ = false;
     bool expanded_ = false;
+    bool linksExpanded_ = false;
     std::function<void()> aboutHandler_;
 
     PopoverContent lastContent_;

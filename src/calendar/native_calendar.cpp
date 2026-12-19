@@ -164,6 +164,7 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
     content.meaningLine.clear();
     content.reflectionLine.clear();
     content.details.clear();
+    content.links.clear();
 
     if (zoro.month != 0) {
         // The 30 day names repeat in each of the twelve months. The sixth leap
@@ -179,30 +180,53 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
         }
 
         if (options.details) {
-            if (options.monthLink && !sixthEpagomenalDay) {
-                const std::wstring line = zoro.month == 13
-                    ? std::wstring(L"دوران گاهانی (پنجه) · پیوند با خرد و نورِ آغاز سال")
-                    : std::wstring(L"ماه ") + ZoroastrianMonthName(zoro.month) + L" · " + MonthLink(zoro.month);
-                content.details.push_back({line, L"segah:none", false});
+            const std::wstring dayName =
+                zoro.month == 13 ? GathaDayName(zoro.day) : ZoroastrianDayName(zoro.day);
+            content.details.push_back(
+                {std::wstring(zoro.month == 13 ? L"نام روز گاهانی: " : L"نام روز زرتشتی: ") +
+                     dayName,
+                 L"", false});
+
+            if (options.dayMeaning && !sixthEpagomenalDay) {
+                content.details.push_back(
+                    {std::wstring(L"معنای نام روز: ") + kDayMeanings[entry], L"", false});
+            } else if (sixthEpagomenalDay) {
+                content.details.push_back(
+                    {L"اوردادسال‌گاه: روز ششمِ افزوده به پنجه در سال کبیسه", L"", false});
+            }
+
+            if (options.monthLink) {
                 if (zoro.month == 13) {
-                    content.details.push_back({MonthLink(13), L"segah:none", false});
+                    content.details.push_back(
+                        {L"پنجه گاهانی: پنج روز پایانی سال", L"", false});
+                    content.details.push_back(
+                        {std::wstring(L"پیوند معنایی پنجه: ") + MonthLink(13), L"", false});
+                } else {
+                    content.details.push_back(
+                        {std::wstring(L"نام ماه زرتشتی: ") + ZoroastrianMonthName(zoro.month),
+                         L"", false});
+                    content.details.push_back(
+                        {std::wstring(L"همراهی امشاسپندی ماه: ") + MonthLink(zoro.month),
+                         L"", false});
                 }
             }
-            content.details.push_back(
-                {L"Encyclopaedia Iranica: Pre-Islamic calendars",
+
+            // Source websites stay available, but are kept out of the
+            // explanatory text and collected in the dedicated links menu.
+            content.links.push_back(
+                {L"دانشنامه ایرانیکا: گاه‌شماری‌های پیشااسلامی",
                  L"https://www.iranicaonline.org/articles/calendars/calendars-i-pre-islamic-calendars/",
                  false});
-            content.details.push_back(
-                {L"Avesta.org: Zoroastrian religious calendar", L"https://www.avesta.org/zcal.html",
-                 false});
-            content.details.push_back(
+            content.links.push_back(
+                {L"Avesta.org: گاه‌شمار زرتشتی", L"https://www.avesta.org/zcal.html", false});
+            content.links.push_back(
                 {L"گاه‌شمار باستانی پارسی (zamaan.net)", L"https://zamaan.net", false});
-            content.details.push_back(
-                {L"درباره سی روز ماه (ویکی‌پدیا)",
+            content.links.push_back(
+                {L"ویکی‌پدیا: سی روز ماه",
                  L"https://fa.wikipedia.org/wiki/%D8%B3%DB%8C_%D8%B1%D9%88%D8%B2_%D9%85%D8%A7%D9%87",
                  false});
-            content.details.push_back(
-                {L"تقویم زرتشتی (انجمن زرتشتیان آلمان)",
+            content.links.push_back(
+                {L"انجمن زرتشتیان آلمان: تقویم زرتشتی",
                  L"https://zoroastrian.de/fa/%D8%AA%D9%82%D9%88%DB%8C%D9%85-%D8%B2%D8%B1%D8%AA%D8%B4%D8%AA%DB%8C/",
                  false});
         }
@@ -428,6 +452,22 @@ PopoverContent MakePopoverContent(const CalendarSnapshot& snapshot,
     }
     content.holiday = options.officialHolidays && snapshot.holiday;
     AddInfoLines(content, options);
+
+    // Every event title remains in the daily list, but its external page is
+    // collected in the same dropdown as the reference sources.
+    for (Occasion& occasion : content.occasions) {
+        if (occasion.url.empty()) {
+            continue;
+        }
+        const bool duplicate = std::any_of(
+            content.links.begin(), content.links.end(),
+            [&occasion](const Occasion& link) { return link.url == occasion.url; });
+        if (!duplicate) {
+            content.links.push_back({occasion.text, occasion.url, occasion.holiday});
+        }
+        occasion.url.clear();
+    }
+
     content.holidayKnown = true;
     content.fromApi = true;
     return content;
