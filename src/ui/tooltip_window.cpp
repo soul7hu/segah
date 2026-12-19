@@ -34,7 +34,7 @@ struct EventLayout {
     std::wstring text;
 };
 
-constexpr wchar_t kAboutRowText[] = L"درباره سه‌گاه";
+constexpr wchar_t kAboutRowText[] = L"بیشتر بدانید  ←";
 
 // Shown when today's page was never downloaded or parsed, so the dates and the
 // events come from the local conversion rather than from time.ir.
@@ -160,31 +160,43 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     const int holidayHeight = std::max(16, static_cast<int>(std::lround(21.0F * s)));
     const int holidayGap = std::max(2, static_cast<int>(std::lround(3.0F * s)));
 
-    std::vector<DateRow> rows;
-    // The Shahanshahi year is the primary Iranian year. The Solar Hijri year
-    // is shown beside it on the same row because both share the same month/day.
+    // The primary date is deliberately a single visual unit: weekday above,
+    // a large day number beside the month name, and the two year systems below.
+    // The Shahanshahi and Jalali year phrases are drawn in separate RTL boxes;
+    // this avoids the bidi reordering that occurred when both were one string.
+    std::wstring primaryMonth;
+    std::wstring shahanshahiYearText;
+    std::wstring jalaliYearText;
+    const bool hasPrimaryDate = content.hasShahanshahi || content.showJalali;
     if (content.hasShahanshahi) {
-        // Isolate each numeric year so the Unicode bidi algorithm keeps
-        // the Shahanshahi and Jalali numbers in their intended positions.
-        std::wstring yearText = L"\u200F\u2066" +
-            ToPersianDigits(std::to_wstring(content.shahanshahi.year)) +
-            L"\u2069 شاهنشاهی";
-        if (content.showJalali) {
-            yearText += L" · \u2066" +
-                ToPersianDigits(std::to_wstring(content.jalali.year)) +
-                L"\u2069 ه.خ.";
-        }
-        rows.push_back({std::move(yearText), content.shahanshahiMonthName});
-    } else if (content.showJalali) {
-        rows.push_back({ToPersianDigits(std::to_wstring(content.jalali.year)) + L" ه.خ.",
-                        content.jalaliMonthName});
+        primaryMonth = !content.shahanshahiMonthName.empty()
+                           ? content.shahanshahiMonthName
+                           : content.jalaliMonthName;
+        shahanshahiYearText =
+            ToPersianDigits(std::to_wstring(content.shahanshahi.year)) + L" شاهنشاهی";
     }
+    if (content.showJalali) {
+        if (primaryMonth.empty()) primaryMonth = content.jalaliMonthName;
+        jalaliYearText = ToPersianDigits(std::to_wstring(content.jalali.year)) + L" ه.خ.";
+    }
+
+    std::vector<DateRow> rows;
     if (content.showGregorian) {
         rows.push_back({ToPersianDigits(FormatDate(content.gregorian)), content.gregorianMonthName});
     }
     if (content.hasHijri) {
         rows.push_back({ToPersianDigits(FormatDate(content.hijri)), content.hijriMonthName});
     }
+
+    const int primaryLabelHeight = std::max(14, static_cast<int>(std::lround(15.0F * s)));
+    const int primaryMonthHeight = std::max(27, static_cast<int>(std::lround(31.0F * s)));
+    const int primaryYearHeight = std::max(19, static_cast<int>(std::lround(22.0F * s)));
+    const int primaryMonthGap = std::max(1, static_cast<int>(std::lround(2.0F * s)));
+    const int primaryYearGap = std::max(1, static_cast<int>(std::lround(2.0F * s)));
+    const int primaryDateHeight =
+        hasPrimaryDate ? primaryLabelHeight + primaryMonthGap + primaryMonthHeight +
+                            primaryYearGap + primaryYearHeight
+                      : 0;
 
     const auto dateFormat = device_->CreateTextFormat(
         16.0F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
@@ -195,6 +207,21 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     const auto weekdayFormat = device_->CreateTextFormat(
         18.0F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
         DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    const auto primaryLabelFormat = device_->CreateTextFormat(
+        10.5F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
+        DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    const auto primaryMonthFormat = device_->CreateTextFormat(
+        22.0F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
+        DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    const auto primaryYearFormat = device_->CreateTextFormat(
+        12.5F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
+        DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    const auto yearSeparatorFormat = device_->CreateTextFormat(
+        12.0F * s, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_READING_DIRECTION_LEFT_TO_RIGHT,
+        DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    if (primaryMonthFormat != nullptr) {
+        primaryMonthFormat->SetFontWeight(DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    }
     const auto occasionFormat = device_->CreateTextFormat(
         12.0F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
         DWRITE_WORD_WRAPPING_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
@@ -219,6 +246,8 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         13.0F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
         DWRITE_WORD_WRAPPING_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
     if (dateFormat == nullptr || monthFormat == nullptr || weekdayFormat == nullptr ||
+        primaryLabelFormat == nullptr || primaryMonthFormat == nullptr ||
+        primaryYearFormat == nullptr || yearSeparatorFormat == nullptr ||
         occasionFormat == nullptr || holidayFormat == nullptr || aboutFormat == nullptr ||
         dayNumberFormat == nullptr || noteFormat == nullptr || infoFormat == nullptr) {
         return false;
@@ -263,7 +292,7 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     }
 
     const int maximumBodyWidth = std::min(
-        std::max(minimumBodyWidth, static_cast<int>(std::lround(400.0F * s))),
+        std::max(minimumBodyWidth, static_cast<int>(std::lround(420.0F * s))),
         std::max(minimumBodyWidth, static_cast<int>(monitor.right - monitor.left) - (margin * 4)));
     const int bodyWidth = maximumBodyWidth;
 
@@ -365,7 +394,8 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     const int aboutTopGap = std::max(4, static_cast<int>(std::lround(7.0F * s)));
     const int aboutBottomGap = std::max(6, static_cast<int>(std::lround(12.0F * s)));
 
-    int contentHeight = headerHeight + headerGap + (static_cast<int>(rows.size()) * rowHeight);
+    int contentHeight =
+        headerHeight + headerGap + primaryDateHeight + (static_cast<int>(rows.size()) * rowHeight);
     if (content.holiday) {
         contentHeight += holidayGap + holidayHeight;
     }
@@ -538,16 +568,14 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
             }
         }
     }
-    const float dayColumnGap = std::max(3.0F, 6.0F * s);
+    const float dayColumnGap = std::max(7.0F, 10.0F * s);
     const float dayColumnWidth = (dayTextWidth > 0.0F ? dayTextWidth : 24.0F * s) + dayColumnGap;
     const float contentLeft = left + dayColumnWidth;
-    const float dateColumnWidth = 190.0F * s;
+    const float dateColumnWidth = 136.0F * s;
     const float columnGap = 8.0F * s;
-    const float monthColumnWidth = std::max(1.0F, static_cast<float>(bodyWidth - (padding * 2)) -
-                                                      dayColumnWidth - dateColumnWidth - columnGap);
     const float dateLeft = right - dateColumnWidth;
     const float monthRight = dateLeft - columnGap;
-    const float monthLeft = monthRight - monthColumnWidth;
+    const float monthLeft = contentLeft;
     const float blockTop = static_cast<float>(bodyTop_ + padding);
     float rowTop = blockTop;
     if (!content.weekday.empty()) {
@@ -570,6 +598,63 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         rowTop += static_cast<float>(holidayHeight);
     }
     rowTop += static_cast<float>(headerGap);
+    if (hasPrimaryDate) {
+        const D2D1_RECT_F labelRect =
+            D2D1::RectF(contentLeft, rowTop, right,
+                        rowTop + static_cast<float>(primaryLabelHeight));
+        const wchar_t* const labelText = content.showJalali ? L"تقویم جلالی"
+                                                              : L"گاه‌شماری شاهنشاهی";
+        context->DrawText(labelText, static_cast<UINT32>(wcslen(labelText)),
+                          primaryLabelFormat.Get(), labelRect, linkBrush.Get(),
+                          D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+        rowTop += static_cast<float>(primaryLabelHeight + primaryMonthGap);
+
+        const D2D1_RECT_F monthHeroRect =
+            D2D1::RectF(contentLeft, rowTop, right,
+                        rowTop + static_cast<float>(primaryMonthHeight));
+        context->DrawText(primaryMonth.c_str(), static_cast<UINT32>(primaryMonth.size()),
+                          primaryMonthFormat.Get(), monthHeroRect, textBrush.Get(),
+                          D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+        rowTop += static_cast<float>(primaryMonthHeight + primaryYearGap);
+
+        const float yearPanelWidth = right - contentLeft;
+        if (!shahanshahiYearText.empty() && !jalaliYearText.empty()) {
+            const float jalaliPanelWidth = std::min(104.0F * s, yearPanelWidth * 0.37F);
+            const float separatorWidth = 14.0F * s;
+            const float shahanshahiLeft = contentLeft + jalaliPanelWidth + separatorWidth;
+            const D2D1_RECT_F jalaliRect =
+                D2D1::RectF(contentLeft, rowTop, contentLeft + jalaliPanelWidth,
+                            rowTop + static_cast<float>(primaryYearHeight));
+            const D2D1_RECT_F separatorRect =
+                D2D1::RectF(contentLeft + jalaliPanelWidth, rowTop, shahanshahiLeft,
+                            rowTop + static_cast<float>(primaryYearHeight));
+            const D2D1_RECT_F shahanshahiRect =
+                D2D1::RectF(shahanshahiLeft, rowTop, right,
+                            rowTop + static_cast<float>(primaryYearHeight));
+            context->DrawText(jalaliYearText.c_str(),
+                              static_cast<UINT32>(jalaliYearText.size()), primaryYearFormat.Get(),
+                              jalaliRect, occasionBrush.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE,
+                              DWRITE_MEASURING_MODE_NATURAL);
+            context->DrawText(L"·", 1, yearSeparatorFormat.Get(), separatorRect,
+                              linkBrush.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE,
+                              DWRITE_MEASURING_MODE_NATURAL);
+            context->DrawText(shahanshahiYearText.c_str(),
+                              static_cast<UINT32>(shahanshahiYearText.size()),
+                              primaryYearFormat.Get(), shahanshahiRect, textBrush.Get(),
+                              D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+        } else {
+            const std::wstring& singleYear = !shahanshahiYearText.empty()
+                                                 ? shahanshahiYearText
+                                                 : jalaliYearText;
+            const D2D1_RECT_F yearRect =
+                D2D1::RectF(contentLeft, rowTop, right,
+                            rowTop + static_cast<float>(primaryYearHeight));
+            context->DrawText(singleYear.c_str(), static_cast<UINT32>(singleYear.size()),
+                              primaryYearFormat.Get(), yearRect, textBrush.Get(),
+                              D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+        }
+        rowTop += static_cast<float>(primaryYearHeight);
+    }
     for (const DateRow& row : rows) {
         const D2D1_RECT_F dateRect =
             D2D1::RectF(dateLeft, rowTop, right, rowTop + static_cast<float>(rowHeight));
@@ -598,42 +683,9 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         rowTop += static_cast<float>(infoHeights[i]);
     }
 
-    // The day number lives in the free band on the left. That band runs from
-    // the card's padding to the leftmost glyph of the header and date rows, so
-    // the number is centred in the whitespace that is actually there instead of
-    // hugging the card's edge.
-    float textLeftEdge = right;
-    const auto measureWidth = [&](const std::wstring& text, IDWriteTextFormat* format) -> float {
-        Microsoft::WRL::ComPtr<IDWriteTextLayout> probe;
-        if (SUCCEEDED(dwriteFactory->CreateTextLayout(
-                text.c_str(), static_cast<UINT32>(text.size()), format, 4096.0F, 4096.0F,
-                probe.ReleaseAndGetAddressOf())) &&
-            probe != nullptr) {
-            DWRITE_TEXT_METRICS metrics{};
-            if (SUCCEEDED(probe->GetMetrics(&metrics))) {
-                return std::ceil(std::max(metrics.widthIncludingTrailingWhitespace, metrics.width));
-            }
-        }
-        return 0.0F;
-    };
-    if (!content.weekday.empty()) {
-        const float weekdayWidth = measureWidth(content.weekday, weekdayFormat.Get());
-        if (weekdayWidth > 0.0F) {
-            textLeftEdge = std::min(textLeftEdge, right - weekdayWidth);
-        }
-    }
-    for (const DateRow& row : rows) {
-        const float dateWidth = measureWidth(row.date, dateFormat.Get());
-        if (dateWidth > 0.0F) {
-            textLeftEdge = std::min(textLeftEdge, right - dateWidth);
-        }
-        const float monthWidth = measureWidth(row.month, monthFormat.Get());
-        if (monthWidth > 0.0F) {
-            textLeftEdge = std::min(textLeftEdge, monthRight - monthWidth);
-        }
-    }
-    textLeftEdge = std::max(textLeftEdge, contentLeft);
-    const float dayBandWidth = std::max(dayTextWidth, textLeftEdge - dayColumnGap - left);
+    // Keep a dedicated, measured column for the large day number. The month
+    // and both year labels now share the wider panel to its right.
+    const float dayBandWidth = dayColumnWidth;
 
     // The day number is the quiet counterweight to the date column: large, low
     // contrast, and centred both ways in the free band on the left, whatever
@@ -647,7 +699,7 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         // header. Do not centre it over the daily sentence or event list below.
         const float dateBlockHeight = static_cast<float>(
             headerHeight + (content.holiday ? holidayGap + holidayHeight : 0) +
-            headerGap + (static_cast<int>(rows.size()) * rowHeight));
+            headerGap + primaryDateHeight);
         const float dayTop = blockTop +
             std::max(0.0F, (dateBlockHeight - dayTextHeight) * 0.5F);
         context->DrawTextLayout(D2D1::Point2F(left, dayTop), dayLayout.Get(),
@@ -695,9 +747,10 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
                       separatorBrush.Get(), 1.0F);
     rowTop += 1.0F;
     rowTop += static_cast<float>(aboutTopGap);
-    const float aboutTextWidth = measureWidth(kAboutRowText, aboutFormat.Get());
+    // Make the whole footer band the hit target, not only the glyphs. This is
+    // a much easier target to discover and click with a trackpad or touchpad.
+    aboutRect_.left = static_cast<LONG>(left);
     aboutRect_.right = static_cast<LONG>(right);
-    aboutRect_.left = static_cast<LONG>(right - std::max(1.0F, aboutTextWidth + 2.0F));
     aboutRect_.top = static_cast<LONG>(rowTop);
     aboutRect_.bottom = static_cast<LONG>(rowTop + static_cast<float>(aboutHeight));
     const D2D1_RECT_F aboutTextRect =
