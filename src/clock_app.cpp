@@ -887,10 +887,6 @@ void ClockApp::ShowAbout() {
     if (shuttingDown_ || window_ == nullptr) {
         return;
     }
-    ResetHover();
-    // The About card is about to appear, so the popover must not be seen any
-    // longer: it leaves the screen at once instead of fading out behind it.
-    tooltip_.HideNow();
 
     const ClockPlacement& placement = PreferredPlacement();
     RECT anchor = placement.clock;
@@ -913,7 +909,15 @@ void ClockApp::ShowAbout() {
         }
         dpi = GetDpiForSystem();
     }
-    about_.Show(window_, anchor, monitor, dpi);
+    // Only replace the calendar card after the About page rendered and showed
+    // successfully. A failed page render must not make the clicked card vanish.
+    if (about_.Show(window_, anchor, monitor, dpi)) {
+        hoverSinceTick_ = 0;
+        hovering_ = false;
+        hasShownContent_ = false;
+        revealOnStart_ = false;
+        tooltip_.HideNow();
+    }
 }
 
 }  // namespace segah
