@@ -37,6 +37,7 @@ public:
     bool Show(const PopoverContent& content, const RECT& clock, const RECT& monitor, UINT dpi);
     bool Update(const PopoverContent& content, const RECT& clock, const RECT& monitor, UINT dpi);
     void Hide();
+    void KeepOpen() { motion_.CancelHide(); }
     // Takes the card off the screen at once, with no closing animation, for the
     // moments when another window has to take over immediately.
     void HideNow();

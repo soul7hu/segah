@@ -94,6 +94,7 @@ private:
     bool hovering_ = false;
     bool clickSuppressed_ = false;
     bool hasShownContent_ = false;
+    ULONGLONG lastInsideTick_ = 0;
     bool menuOpen_ = false;
     bool revealOnStart_ = false;
     ULONGLONG lastTrayRetryTick_ = 0;

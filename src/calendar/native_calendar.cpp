@@ -150,15 +150,13 @@ bool SameEventTitle(const std::wstring& left, const std::wstring& right) {
 
 namespace {
 void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options) {
-    const ZoroastrianDate zoro = ToZoroastrian(content.gregorian.year, content.gregorian.month, content.gregorian.day);
+    const auto zoro = FromJalali(content.jalali.month, content.jalali.day);
 
     content.ancientLine.clear();
-    if (options.ancientDate && zoro.month == 13) {
-        content.ancientLine = std::wstring(L"زرتشتی (فصلی): ") + GathaDayName(zoro.day);
-    } else if (options.ancientDate && zoro.month != 0) {
-        content.ancientLine =
-            L"زرتشتی (فصلی): " + ToPersianDigits(std::to_wstring(zoro.day)) + L" " +
-            ZoroastrianMonthName(zoro.month) + L"، روز " + ZoroastrianDayName(zoro.day);
+    if (options.ancientDate && zoro.month) {
+        const auto month = content.jalali.month == 5 ? std::wstring(L"امرداد") : JalaliMonthName(content.jalali.month);
+        const auto name = zoro.month == 13 ? GathaDayName(zoro.day) : ZoroastrianDayName(zoro.day);
+        content.ancientLine = ToPersianDigits(std::to_wstring(content.jalali.day)) + L" " + month + L" · روز " + name;
     }
 
     content.showJalali = options.jalali;
@@ -169,7 +167,7 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
 
     if (zoro.month != 0) {
         // The 30 day names repeat in each of the twelve months. The sixth leap
-        // epagomenal day reuses the fifth Gatha's explanatory text.
+        // epagomenal day has no supplied reading.
         const int entry =
             zoro.month == 13 ? 30 + (zoro.day > 5 ? 4 : zoro.day - 1) : zoro.day - 1;
         const bool sixthEpagomenalDay = zoro.month == 13 && zoro.day == 6;
@@ -181,11 +179,14 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
         }
 
         if (options.details) {
-            if (options.monthLink && zoro.month <= 12) {
-                content.details.push_back(
-                    {std::wstring(L"ماه ") + ZoroastrianMonthName(zoro.month) + L": " +
-                         MonthLink(zoro.month),
-                     L"segah:none", false});
+            if (options.monthLink && !sixthEpagomenalDay) {
+                const std::wstring line = zoro.month == 13
+                    ? std::wstring(L"دوران گاهانی (پنجه) · پیوند با خرد و نورِ آغاز سال")
+                    : std::wstring(L"ماه ") + ZoroastrianMonthName(zoro.month) + L" · " + MonthLink(zoro.month);
+                content.details.push_back({line, L"segah:none", false});
+                if (zoro.month == 13) {
+                    content.details.push_back({MonthLink(13), L"segah:none", false});
+                }
             }
             content.details.push_back(
                 {L"Encyclopaedia Iranica: Pre-Islamic calendars",
@@ -282,7 +283,7 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
             }
         }
         if (zoro.month == 13 && zoro.day >= 1 && zoro.day <= 5) {
-            appendUnique(L"گاهنبار هَمَسپَتمَدَم، آفرینش انسان");
+            appendUnique(L"پنجه / گاهنبار همسپثمیدیه");
         }
     }
 

@@ -33,6 +33,12 @@ public:
     void BeginShow(int slideDistance, int direction, double durationMs = 125.0);
     void BeginHide(int startAlpha, int slideDistance, int direction, double durationMs = 85.0);
     void HideNow();
+    void CancelHide() {
+        if (phase_ == Phase::Hiding) {
+            phase_ = Phase::Shown;
+            ApplyFrame(255, 0);
+        }
+    }
 
     bool IsVisible() const { return phase_ != Phase::Hidden; }
     bool IsAnimating() const { return phase_ == Phase::Showing || phase_ == Phase::Hiding; }

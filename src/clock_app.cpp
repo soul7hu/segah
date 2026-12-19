@@ -493,7 +493,7 @@ const ClockPlacement& ClockApp::PreferredPlacement() const {
 }
 
 void ClockApp::OnPoll() {
-    if (shuttingDown_) {
+    if (shuttingDown_ || menuOpen_) {
         return;
     }
     const ULONGLONG now = GetTickCount64();
@@ -568,6 +568,15 @@ void ClockApp::OnPoll() {
         return;
     }
 
+    // The popup can outlive an auto-hidden taskbar and its placement.
+    if (haveCursor && tooltip_.ContainsPoint(cursor) &&
+        (!placement_.valid || !CursorOverClock(placement_, cursor))) {
+        lastInsideTick_ = now;
+        tooltip_.KeepOpen();
+        hovering_ = true;
+        return;
+    }
+
     // Once the user explicitly expands the details, treat the popover like a
     // page rather than a hover tooltip. It stays open while the user reads or
     // moves the pointer; DismissForOutsideClick still closes it on outside
@@ -599,6 +608,12 @@ void ClockApp::OnPoll() {
         }
     }
 
+    // Allow time to cross the gap before invalidating the shell anchor.
+    if (haveCursor && placement_.valid && CursorOverClock(placement_, cursor)) {
+        lastInsideTick_ = now;
+    } else if (haveCursor && tooltip_.IsVisible() && now - lastInsideTick_ < 300) {
+        return;
+    }
     if (!haveCursor || !placement_.valid || !placement_.taskbarVisible) {
         ResetHover();
         return;
@@ -723,6 +738,7 @@ void ClockApp::SuppressNativeClockTooltip(const ClockPlacement& placement) {
 }
 
 void ClockApp::ResetHover() {
+    lastInsideTick_ = 0;
     hoverSinceTick_ = 0;
     hovering_ = false;
     hasShownContent_ = false;
@@ -817,7 +833,9 @@ void ClockApp::AddTrayIcon() {
 void ClockApp::ShowTrayMenu() {
     if (menuOpen_ || shuttingDown_ || window_ == nullptr) return;
     menuOpen_ = true;
+    revealOnStart_ = false;
     ResetHover();
+    tooltip_.HideNow();
     HMENU menu=CreatePopupMenu(), dates=CreatePopupMenu(), cities=CreatePopupMenu(), events=CreatePopupMenu();
     if(!menu||!dates||!cities||!events){if(menu)DestroyMenu(menu);if(dates)DestroyMenu(dates);if(cities)DestroyMenu(cities);if(events)DestroyMenu(events);menuOpen_=false;return;}
     AppendMenuW(dates,MF_STRING|(display_.hijri?MF_CHECKED:0),kTrayHijriCommand,L"تاریخ قمری");

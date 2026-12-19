@@ -836,6 +836,7 @@ int TooltipWindow::HitTestLink(POINT screenPoint) const {
 }
 
 void TooltipWindow::HandleMouseMove(POINT screenPoint) {
+    KeepOpen();
     const int hit = HitTestLink(screenPoint);
     POINT point = screenPoint;
     const bool overAbout = window_ != nullptr && ScreenToClient(window_, &point) != FALSE &&
@@ -850,6 +851,7 @@ void TooltipWindow::HandleMouseMove(POINT screenPoint) {
 }
 
 void TooltipWindow::HandleClick(POINT screenPoint) {
+    KeepOpen();
     if (window_ != nullptr) {
         POINT point = screenPoint;
         if (ScreenToClient(window_, &point) != FALSE && PtInRect(&aboutRect_, point) != FALSE) {
