@@ -153,12 +153,6 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
     const auto zoro = FromJalali(content.jalali.month, content.jalali.day);
 
     content.ancientLine.clear();
-    if (options.ancientDate && zoro.month) {
-        const auto month = content.jalali.month == 5 ? std::wstring(L"امرداد") : JalaliMonthName(content.jalali.month);
-        const auto name = zoro.month == 13 ? GathaDayName(zoro.day) : ZoroastrianDayName(zoro.day);
-        content.ancientLine = ToPersianDigits(std::to_wstring(content.jalali.day)) + L" " + month + L" · روز " + name;
-    }
-
     content.showJalali = options.jalali;
     content.showGregorian = options.gregorian;
     content.meaningLine.clear();
@@ -179,36 +173,34 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
             content.reflectionLine = kDayReflections[entry];
         }
 
+        const bool gatha = zoro.month == 13;
+        const auto name = gatha ? GathaDayName(zoro.day) : ZoroastrianDayName(zoro.day);
+        const auto number = ToPersianDigits(std::to_wstring(zoro.day));
+        const std::wstring ancientDate = gatha
+            ? L"پنجهٔ گاهانی · روز " + number + L": " + name
+            : L"گاه‌شمار زرتشتی (ماه‌های ۳۰روزه): " + number + L" " +
+                  ZoroastrianMonthName(zoro.month) + L" · روز " + name;
+        if (options.ancientDate) {
+            content.ancientLine = ancientDate;
+        }
         if (options.details) {
-            const std::wstring dayName =
-                zoro.month == 13 ? GathaDayName(zoro.day) : ZoroastrianDayName(zoro.day);
-            content.details.push_back(
-                {std::wstring(zoro.month == 13 ? L"نام روز گاهانی: " : L"نام روز زرتشتی: ") +
-                     dayName,
-                 L"", false});
-
-            if (options.dayMeaning && !sixthEpagomenalDay) {
-                content.details.push_back(
-                    {std::wstring(L"معنای نام روز: ") + kDayMeanings[entry], L"", false});
-            } else if (sixthEpagomenalDay) {
-                content.details.push_back(
-                    {L"اوردادسال‌گاه: روز ششمِ افزوده به پنجه در سال کبیسه", L"", false});
+            if (!options.ancientDate) {
+                content.details.push_back({ancientDate, L"", false});
             }
-
+            if (gatha) {
+                content.details.push_back(
+                    {sixthEpagomenalDay ? L"در سال کبیسه یک روز به پنجه افزوده می‌شود."
+                                        : L"پس از دوازده ماه سی‌روزه، پنج روز تا نوروز می‌ماند.",
+                     L"", false});
+            } else {
+                content.details.push_back(
+                    {L"در گاه‌شمار زرتشتی هر ماه ۳۰ روز دارد، اما شش ماه نخست سال خورشیدی ۳۱ روزه‌اند. به همین دلیل، دو گاه‌شمار همیشه ماه و روز یکسانی را نشان نمی‌دهند.",
+                     L"", false});
+            }
             if (options.monthLink) {
-                if (zoro.month == 13) {
-                    content.details.push_back(
-                        {L"پنجه گاهانی: پنج روز پایانی سال", L"", false});
-                    content.details.push_back(
-                        {std::wstring(L"پیوند معنایی پنجه: ") + MonthLink(13), L"", false});
-                } else {
-                    content.details.push_back(
-                        {std::wstring(L"نام ماه زرتشتی: ") + ZoroastrianMonthName(zoro.month),
-                         L"", false});
-                    content.details.push_back(
-                        {std::wstring(L"همراهی امشاسپندی ماه: ") + MonthLink(zoro.month),
-                         L"", false});
-                }
+                content.details.push_back(
+                    {std::wstring(gatha ? L"پیوند معنایی پنجه: " : L"همراهی امشاسپندی ماه: ") +
+                         MonthLink(zoro.month), L"", false});
             }
 
             // Source websites stay available, but are kept out of the
