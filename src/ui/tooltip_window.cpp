@@ -30,6 +30,7 @@ struct EventLayout {
     int height = 0;
     float firstLineCenter = 0.0F;
     bool holiday = false;
+    bool detailsToggle = false;
     std::wstring url;
     std::wstring text;
 };
@@ -132,6 +133,7 @@ void TooltipWindow::Destroy() {
     }
     device_ = nullptr;
     links_.clear();
+    detailsRect_ = {};
     hoveredLink_ = -1;
     hoveredAbout_ = false;
 }
@@ -189,13 +191,15 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     }
 
     const int primaryLabelHeight = std::max(14, static_cast<int>(std::lround(15.0F * s)));
-    const int primaryMonthHeight = std::max(27, static_cast<int>(std::lround(31.0F * s)));
-    const int primaryYearHeight = std::max(19, static_cast<int>(std::lround(22.0F * s)));
-    const int primaryMonthGap = std::max(1, static_cast<int>(std::lround(2.0F * s)));
+    const int primaryMonthHeight = std::max(30, static_cast<int>(std::lround(34.0F * s)));
+    const int shahanshahiYearHeight = std::max(23, static_cast<int>(std::lround(26.0F * s)));
+    const int jalaliYearHeight = std::max(18, static_cast<int>(std::lround(20.0F * s)));
+    const int primaryMonthGap = std::max(2, static_cast<int>(std::lround(3.0F * s)));
     const int primaryYearGap = std::max(1, static_cast<int>(std::lround(2.0F * s)));
     const int primaryDateHeight =
         hasPrimaryDate ? primaryLabelHeight + primaryMonthGap + primaryMonthHeight +
-                            primaryYearGap + primaryYearHeight
+                            (shahanshahiYearText.empty() ? 0 : primaryYearGap + shahanshahiYearHeight) +
+                            (jalaliYearText.empty() ? 0 : primaryYearGap + jalaliYearHeight)
                       : 0;
 
     const auto dateFormat = device_->CreateTextFormat(
@@ -212,12 +216,14 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     const auto primaryMonthFormat = device_->CreateTextFormat(
         22.0F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
-        DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-    const auto primaryYearFormat = device_->CreateTextFormat(
+        DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+        DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    const auto shahanshahiYearFormat = device_->CreateTextFormat(
+        17.0F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
+        DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+        DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    const auto jalaliYearFormat = device_->CreateTextFormat(
         12.5F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
-        DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-    const auto yearSeparatorFormat = device_->CreateTextFormat(
-        12.0F * s, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_READING_DIRECTION_LEFT_TO_RIGHT,
         DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     // The project text-format helper creates normal-weight formats. The larger
     // 22px month heading supplies the visual emphasis without calling methods
@@ -247,7 +253,7 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         DWRITE_WORD_WRAPPING_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
     if (dateFormat == nullptr || monthFormat == nullptr || weekdayFormat == nullptr ||
         primaryLabelFormat == nullptr || primaryMonthFormat == nullptr ||
-        primaryYearFormat == nullptr || yearSeparatorFormat == nullptr ||
+        shahanshahiYearFormat == nullptr || jalaliYearFormat == nullptr ||
         occasionFormat == nullptr || holidayFormat == nullptr || aboutFormat == nullptr ||
         dayNumberFormat == nullptr || noteFormat == nullptr || infoFormat == nullptr) {
         return false;
@@ -353,6 +359,7 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         event.url = occasion.url;
         event.text = occasion.text;
         event.holiday = occasion.holiday;
+        event.detailsToggle = occasion.url == L"segah:details";
         const float layoutWidth = static_cast<float>(bodyWidth - (padding * 2) - bulletSpace);
         if (SUCCEEDED(dwriteFactory->CreateTextLayout(occasion.text.c_str(),
                                                       static_cast<UINT32>(occasion.text.size()),
@@ -378,6 +385,10 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         }
         if (event.height <= 0) {
             event.height = std::max(20, static_cast<int>(std::lround(24.0F * s)));
+        }
+        if (event.detailsToggle) {
+            event.height = std::max(event.height, static_cast<int>(std::lround(38.0F * s)));
+            event.firstLineCenter = static_cast<float>(event.height) * 0.5F;
         }
         eventsHeight += event.height;
         eventLayouts.push_back(std::move(event));
@@ -617,43 +628,30 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
                           D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
         rowTop += static_cast<float>(primaryMonthHeight + primaryYearGap);
 
-        const float yearPanelWidth = right - contentLeft;
-        if (!shahanshahiYearText.empty() && !jalaliYearText.empty()) {
-            const float jalaliPanelWidth = std::min(104.0F * s, yearPanelWidth * 0.37F);
-            const float separatorWidth = 14.0F * s;
-            const float shahanshahiLeft = contentLeft + jalaliPanelWidth + separatorWidth;
-            const D2D1_RECT_F jalaliRect =
-                D2D1::RectF(contentLeft, rowTop, contentLeft + jalaliPanelWidth,
-                            rowTop + static_cast<float>(primaryYearHeight));
-            const D2D1_RECT_F separatorRect =
-                D2D1::RectF(contentLeft + jalaliPanelWidth, rowTop, shahanshahiLeft,
-                            rowTop + static_cast<float>(primaryYearHeight));
+        // Stack the year systems instead of squeezing them into opposing
+        // ends of one RTL line. Shahanshahi is the visual primary; Jalali is
+        // a quieter secondary reference directly beneath it.
+        if (!shahanshahiYearText.empty()) {
             const D2D1_RECT_F shahanshahiRect =
-                D2D1::RectF(shahanshahiLeft, rowTop, right,
-                            rowTop + static_cast<float>(primaryYearHeight));
-            context->DrawText(jalaliYearText.c_str(),
-                              static_cast<UINT32>(jalaliYearText.size()), primaryYearFormat.Get(),
-                              jalaliRect, occasionBrush.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE,
-                              DWRITE_MEASURING_MODE_NATURAL);
-            context->DrawText(L"·", 1, yearSeparatorFormat.Get(), separatorRect,
-                              linkBrush.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE,
-                              DWRITE_MEASURING_MODE_NATURAL);
+                D2D1::RectF(contentLeft, rowTop, right,
+                            rowTop + static_cast<float>(shahanshahiYearHeight));
             context->DrawText(shahanshahiYearText.c_str(),
                               static_cast<UINT32>(shahanshahiYearText.size()),
-                              primaryYearFormat.Get(), shahanshahiRect, textBrush.Get(),
+                              shahanshahiYearFormat.Get(), shahanshahiRect, textBrush.Get(),
                               D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
-        } else {
-            const std::wstring& singleYear = !shahanshahiYearText.empty()
-                                                 ? shahanshahiYearText
-                                                 : jalaliYearText;
-            const D2D1_RECT_F yearRect =
-                D2D1::RectF(contentLeft, rowTop, right,
-                            rowTop + static_cast<float>(primaryYearHeight));
-            context->DrawText(singleYear.c_str(), static_cast<UINT32>(singleYear.size()),
-                              primaryYearFormat.Get(), yearRect, textBrush.Get(),
-                              D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+            rowTop += static_cast<float>(shahanshahiYearHeight);
         }
-        rowTop += static_cast<float>(primaryYearHeight);
+        if (!jalaliYearText.empty()) {
+            rowTop += static_cast<float>(primaryYearGap);
+            const D2D1_RECT_F jalaliRect =
+                D2D1::RectF(contentLeft, rowTop, right,
+                            rowTop + static_cast<float>(jalaliYearHeight));
+            context->DrawText(jalaliYearText.c_str(),
+                              static_cast<UINT32>(jalaliYearText.size()),
+                              jalaliYearFormat.Get(), jalaliRect, occasionBrush.Get(),
+                              D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+            rowTop += static_cast<float>(jalaliYearHeight);
+        }
     }
     for (const DateRow& row : rows) {
         const D2D1_RECT_F dateRect =
@@ -708,6 +706,7 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     }
 
     links_.clear();
+    detailsRect_ = {};
     if (!eventLayouts.empty()) {
         rowTop += static_cast<float>(separatorGap);
         const float separatorTop = rowTop;
@@ -716,19 +715,46 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         rowTop += 1.0F + static_cast<float>(padding);
         int linkIndex = 0;
         for (const EventLayout& event : eventLayouts) {
-            const bool hovered = linkIndex == hoveredLink_;
+            const bool hovered = linkIndex == hoveredLink_ ||
+                                 (event.detailsToggle && hoveredLink_ == -2);
             ID2D1Brush* const eventBrush =
-                (event.holiday || hovered) ? holidayBrush.Get() : occasionBrush.Get();
-            context->DrawTextLayout(D2D1::Point2F(left, rowTop), event.layout.Get(), eventBrush,
-                                    D2D1_DRAW_TEXT_OPTIONS_NONE);
-            const float bulletRadius = std::max(1.5F, 1.9F * s);
-            const float bulletX = right - bulletRadius - (2.0F * s);
-            context->FillEllipse(
-                D2D1::Ellipse(D2D1::Point2F(bulletX, rowTop + event.firstLineCenter), bulletRadius,
-                              bulletRadius),
-                eventBrush);
-            // Every occasion is clickable: one with its own page opens that page,
-            // and one without a page is searched on Google instead.
+                (event.holiday || hovered || event.detailsToggle)
+                    ? (hovered ? holidayBrush.Get() : linkBrush.Get())
+                    : occasionBrush.Get();
+
+            if (event.detailsToggle) {
+                const D2D1_RECT_F buttonRect =
+                    D2D1::RectF(left + (3.0F * s), rowTop,
+                                right - (3.0F * s),
+                                rowTop + static_cast<float>(event.height));
+                const D2D1_ROUNDED_RECT buttonShape =
+                    D2D1::RoundedRect(buttonRect, 7.0F * s, 7.0F * s);
+                Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> buttonBrush;
+                if (SUCCEEDED(context->CreateSolidColorBrush(
+                        hovered ? Color(235, 222, 203) : Color(246, 239, 228),
+                        buttonBrush.ReleaseAndGetAddressOf()))) {
+                    context->FillRoundedRectangle(buttonShape, buttonBrush.Get());
+                }
+                detailsRect_.left = static_cast<LONG>(left);
+                detailsRect_.right = static_cast<LONG>(right);
+                detailsRect_.top = static_cast<LONG>(rowTop - (2.0F * s));
+                detailsRect_.bottom =
+                    static_cast<LONG>(rowTop + static_cast<float>(event.height) + (2.0F * s));
+                context->DrawTextLayout(
+                    D2D1::Point2F(left + (5.0F * s),
+                                  rowTop + std::max(0.0F,
+                                      (static_cast<float>(event.height) - 18.0F * s) * 0.5F)),
+                    event.layout.Get(), eventBrush, D2D1_DRAW_TEXT_OPTIONS_NONE);
+            } else {
+                context->DrawTextLayout(D2D1::Point2F(left, rowTop), event.layout.Get(),
+                                        eventBrush, D2D1_DRAW_TEXT_OPTIONS_NONE);
+                const float bulletRadius = std::max(1.5F, 1.9F * s);
+                const float bulletX = right - bulletRadius - (2.0F * s);
+                context->FillEllipse(
+                    D2D1::Ellipse(D2D1::Point2F(bulletX, rowTop + event.firstLineCenter),
+                                  bulletRadius, bulletRadius), eventBrush);
+            }
+
             LinkHit hit;
             hit.rect.left = static_cast<LONG>(left);
             hit.rect.right = static_cast<LONG>(right);
@@ -791,6 +817,10 @@ int TooltipWindow::HitTestLink(POINT screenPoint) const {
     if (ScreenToClient(window_, &point) == 0) {
         return -1;
     }
+    if (detailsRect_.right > detailsRect_.left &&
+        PtInRect(&detailsRect_, point) != FALSE) {
+        return -2;
+    }
     for (size_t index = 0; index < links_.size(); ++index) {
         if (PtInRect(&links_[index].rect, point) != 0) {
             return static_cast<int>(index);
@@ -810,7 +840,7 @@ void TooltipWindow::HandleMouseMove(POINT screenPoint) {
         Refresh();
     }
 
-    SetCursor(LoadCursorW(nullptr, (hit >= 0 || overAbout) ? IDC_HAND : IDC_ARROW));
+    SetCursor(LoadCursorW(nullptr, (hit >= 0 || hit == -2 || overAbout) ? IDC_HAND : IDC_ARROW));
 }
 
 void TooltipWindow::HandleClick(POINT screenPoint) {
@@ -824,6 +854,12 @@ void TooltipWindow::HandleClick(POINT screenPoint) {
         }
     }
     const int hit = HitTestLink(screenPoint);
+    if (hit == -2) {
+        expanded_ = !expanded_;
+        hoveredLink_ = -1;
+        Refresh();
+        return;
+    }
     if (hit < 0 || static_cast<size_t>(hit) >= links_.size()) {
         return;
     }
