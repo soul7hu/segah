@@ -1,5 +1,8 @@
 #include "../src/calendar/zoroastrian.hpp"
 #include "../src/calendar/zoroastrian_data.hpp"
+#ifdef NDEBUG
+#undef NDEBUG  // Keep runtime checks active in the Release CI build.
+#endif
 #include <cassert>
 #include <iostream>
 #include <locale>
