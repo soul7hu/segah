@@ -603,7 +603,7 @@ void ClockApp::OnPoll() {
     // It also forgives a near miss: within a short distance of the card or of
     // the About card the popover waits, and only a clear move away closes it.
     const int dpi = placement_.dpi != 0 ? static_cast<int>(placement_.dpi) : 96;
-    const int proximity = std::max(10, ((34 * dpi) + 48) / 96);
+    const int proximity = std::max(12, ((72 * dpi) + 48) / 96);
     const auto nearRect = [proximity](RECT rect, POINT point) {
         InflateRect(&rect, proximity, proximity);
         return PtInRect(&rect, point) != FALSE;
