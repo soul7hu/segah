@@ -41,6 +41,9 @@ public:
     // moments when another window has to take over immediately.
     void HideNow();
     bool IsVisible() const { return motion_.IsVisible(); }
+    // An expanded details view is an explicit page-like interaction, so it
+    // remains open until an outside click dismisses it.
+    bool IsExpanded() const { return expanded_; }
     // Puts the open card back at the top of the topmost band if another window
     // has slipped above it.
     void EnsureTopMost();
