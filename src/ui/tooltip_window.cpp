@@ -30,7 +30,6 @@ struct EventLayout {
     int height = 0;
     float firstLineCenter = 0.0F;
     bool holiday = false;
-    bool detailsToggle = false;
     std::wstring url;
     std::wstring text;
 };
@@ -283,18 +282,16 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     // no answer from time.ir, nothing listed) does not turn it into a different
     // shape. Only a monitor too narrow for that width pulls it back.
     const int bulletSpace = std::max(9, static_cast<int>(std::lround(13.0F * s)));
+    const bool showDetailsButton = !content.details.empty();
     std::vector<Occasion> events;
-    events.reserve(content.occasions.size());
+    events.reserve(content.occasions.size() + (expanded_ ? content.details.size() : 0));
     for (const Occasion& occasion : content.occasions) {
         if (!occasion.text.empty()) {
             events.push_back(occasion);
         }
     }
-    if (!content.details.empty()) {
-        if (expanded_) {
-            events.insert(events.end(), content.details.begin(), content.details.end());
-        }
-        events.push_back({expanded_ ? L"بستن ▴" : L"بیشتر بخوانید ▾", L"segah:details", false});
+    if (expanded_) {
+        events.insert(events.end(), content.details.begin(), content.details.end());
     }
 
     const int maximumBodyWidth = std::min(
@@ -359,7 +356,6 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         event.url = occasion.url;
         event.text = occasion.text;
         event.holiday = occasion.holiday;
-        event.detailsToggle = occasion.url == L"segah:details";
         const float layoutWidth = static_cast<float>(bodyWidth - (padding * 2) - bulletSpace);
         if (SUCCEEDED(dwriteFactory->CreateTextLayout(occasion.text.c_str(),
                                                       static_cast<UINT32>(occasion.text.size()),
@@ -386,15 +382,16 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         if (event.height <= 0) {
             event.height = std::max(20, static_cast<int>(std::lround(24.0F * s)));
         }
-        if (event.detailsToggle) {
-            event.height = std::max(event.height, static_cast<int>(std::lround(38.0F * s)));
-            event.firstLineCenter = static_cast<float>(event.height) * 0.5F;
-        }
         eventsHeight += event.height;
         eventLayouts.push_back(std::move(event));
     }
     if (eventLayouts.size() > 1) {
         eventsHeight += eventGap * static_cast<int>(eventLayouts.size() - 1);
+    }
+    const int detailsButtonHeight =
+        showDetailsButton ? std::max(32, static_cast<int>(std::lround(38.0F * s))) : 0;
+    if (showDetailsButton) {
+        eventsHeight += detailsButtonHeight + (eventLayouts.empty() ? 0 : eventGap);
     }
 
     const int aboutHeight = std::max(20, static_cast<int>(std::lround(26.0F * s)));
@@ -418,9 +415,8 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         // the measured card height so the final lines and footer cannot overlap.
         contentHeight += (infoGap * static_cast<int>(infoLayouts.size())) + infoHeight;
     }
-    if (!eventLayouts.empty()) {
-        // The events sit between the separator and the footer with the same
-        // padding above and below them as the rest of the card.
+    if (!eventLayouts.empty() || showDetailsButton) {
+        // Events and the independent details button sit above the footer.
         contentHeight += separatorGap + 1 + padding + eventsHeight;
     }
     // The About row closes the card, with the same breathing room below it as
@@ -707,53 +703,24 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
 
     links_.clear();
     detailsRect_ = {};
-    if (!eventLayouts.empty()) {
+    if (!eventLayouts.empty() || showDetailsButton) {
         rowTop += static_cast<float>(separatorGap);
         const float separatorTop = rowTop;
         context->DrawLine(D2D1::Point2F(left, separatorTop), D2D1::Point2F(right, separatorTop),
                           separatorBrush.Get(), 1.0F);
         rowTop += 1.0F + static_cast<float>(padding);
-        int linkIndex = 0;
-        for (const EventLayout& event : eventLayouts) {
-            const bool hovered = linkIndex == hoveredLink_ ||
-                                 (event.detailsToggle && hoveredLink_ == -2);
+        for (size_t eventIndex = 0; eventIndex < eventLayouts.size(); ++eventIndex) {
+            const EventLayout& event = eventLayouts[eventIndex];
+            const bool hovered = static_cast<int>(eventIndex) == hoveredLink_;
             ID2D1Brush* const eventBrush =
-                (event.holiday || hovered || event.detailsToggle)
-                    ? (hovered ? holidayBrush.Get() : linkBrush.Get())
-                    : occasionBrush.Get();
-
-            if (event.detailsToggle) {
-                const D2D1_RECT_F buttonRect =
-                    D2D1::RectF(left + (3.0F * s), rowTop,
-                                right - (3.0F * s),
-                                rowTop + static_cast<float>(event.height));
-                const D2D1_ROUNDED_RECT buttonShape =
-                    D2D1::RoundedRect(buttonRect, 7.0F * s, 7.0F * s);
-                Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> buttonBrush;
-                if (SUCCEEDED(context->CreateSolidColorBrush(
-                        hovered ? Color(235, 222, 203) : Color(246, 239, 228),
-                        buttonBrush.ReleaseAndGetAddressOf()))) {
-                    context->FillRoundedRectangle(buttonShape, buttonBrush.Get());
-                }
-                detailsRect_.left = static_cast<LONG>(left);
-                detailsRect_.right = static_cast<LONG>(right);
-                detailsRect_.top = static_cast<LONG>(rowTop - (2.0F * s));
-                detailsRect_.bottom =
-                    static_cast<LONG>(rowTop + static_cast<float>(event.height) + (2.0F * s));
-                context->DrawTextLayout(
-                    D2D1::Point2F(left + (5.0F * s),
-                                  rowTop + std::max(0.0F,
-                                      (static_cast<float>(event.height) - 18.0F * s) * 0.5F)),
-                    event.layout.Get(), eventBrush, D2D1_DRAW_TEXT_OPTIONS_NONE);
-            } else {
-                context->DrawTextLayout(D2D1::Point2F(left, rowTop), event.layout.Get(),
-                                        eventBrush, D2D1_DRAW_TEXT_OPTIONS_NONE);
-                const float bulletRadius = std::max(1.5F, 1.9F * s);
-                const float bulletX = right - bulletRadius - (2.0F * s);
-                context->FillEllipse(
-                    D2D1::Ellipse(D2D1::Point2F(bulletX, rowTop + event.firstLineCenter),
-                                  bulletRadius, bulletRadius), eventBrush);
-            }
+                (event.holiday || hovered) ? holidayBrush.Get() : occasionBrush.Get();
+            context->DrawTextLayout(D2D1::Point2F(left, rowTop), event.layout.Get(),
+                                    eventBrush, D2D1_DRAW_TEXT_OPTIONS_NONE);
+            const float bulletRadius = std::max(1.5F, 1.9F * s);
+            const float bulletX = right - bulletRadius - (2.0F * s);
+            context->FillEllipse(
+                D2D1::Ellipse(D2D1::Point2F(bulletX, rowTop + event.firstLineCenter),
+                              bulletRadius, bulletRadius), eventBrush);
 
             LinkHit hit;
             hit.rect.left = static_cast<LONG>(left);
@@ -763,8 +730,43 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
             hit.url = event.url;
             hit.text = event.text;
             links_.push_back(std::move(hit));
-            ++linkIndex;
-            rowTop += static_cast<float>(event.height) + static_cast<float>(eventGap);
+
+            rowTop += static_cast<float>(event.height);
+            if (eventIndex + 1 < eventLayouts.size() || showDetailsButton) {
+                rowTop += static_cast<float>(eventGap);
+            }
+        }
+
+        // A separate control avoids relying on the occasion-link hit-test path.
+        if (showDetailsButton) {
+            const bool detailsHovered = hoveredLink_ == -2;
+            const D2D1_RECT_F buttonRect =
+                D2D1::RectF(left + (3.0F * s), rowTop,
+                            right - (3.0F * s),
+                            rowTop + static_cast<float>(detailsButtonHeight));
+            const D2D1_ROUNDED_RECT buttonShape =
+                D2D1::RoundedRect(buttonRect, 7.0F * s, 7.0F * s);
+            Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> buttonBrush;
+            if (SUCCEEDED(context->CreateSolidColorBrush(
+                    detailsHovered ? Color(235, 222, 203) : Color(246, 239, 228),
+                    buttonBrush.ReleaseAndGetAddressOf()))) {
+                context->FillRoundedRectangle(buttonShape, buttonBrush.Get());
+            }
+            detailsRect_.left = static_cast<LONG>(left);
+            detailsRect_.right = static_cast<LONG>(right);
+            detailsRect_.top = static_cast<LONG>(rowTop);
+            detailsRect_.bottom = static_cast<LONG>(rowTop + detailsButtonHeight);
+            const wchar_t* const buttonLabel =
+                expanded_ ? L"بستن جزئیات  ▴" : L"بیشتر بخوانید  ▾";
+            const D2D1_RECT_F labelRect =
+                D2D1::RectF(left + (8.0F * s), rowTop,
+                            right - (8.0F * s),
+                            rowTop + static_cast<float>(detailsButtonHeight));
+            context->DrawText(buttonLabel, static_cast<UINT32>(wcslen(buttonLabel)),
+                              aboutFormat.Get(), labelRect,
+                              detailsHovered ? holidayBrush.Get() : linkBrush.Get(),
+                              D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+            rowTop += static_cast<float>(detailsButtonHeight);
         }
     }
 
@@ -810,16 +812,20 @@ void TooltipWindow::Refresh() {
 }
 
 int TooltipWindow::HitTestLink(POINT screenPoint) const {
-    if (window_ == nullptr || links_.empty()) {
+    if (window_ == nullptr) {
         return -1;
     }
     POINT point = screenPoint;
     if (ScreenToClient(window_, &point) == 0) {
         return -1;
     }
+    // Test the independent details control before inspecting occasion links.
     if (detailsRect_.right > detailsRect_.left &&
         PtInRect(&detailsRect_, point) != FALSE) {
         return -2;
+    }
+    if (links_.empty()) {
+        return -1;
     }
     for (size_t index = 0; index < links_.size(); ++index) {
         if (PtInRect(&links_[index].rect, point) != 0) {
@@ -864,12 +870,6 @@ void TooltipWindow::HandleClick(POINT screenPoint) {
         return;
     }
     const LinkHit& link = links_[static_cast<size_t>(hit)];
-    if (link.url == L"segah:details") {
-        expanded_ = !expanded_;
-        hoveredLink_ = -1;
-        Refresh();
-        return;
-    }
     if (link.url == L"segah:none") {
         return;
     }
@@ -941,7 +941,7 @@ LRESULT TooltipWindow::HandleMessage(HWND window, UINT message, WPARAM wParam, L
         case WM_RBUTTONUP:
             return 0;
         case WM_MOUSELEAVE:
-            if (hoveredLink_ >= 0 || hoveredAbout_) {
+            if (hoveredLink_ != -1 || hoveredAbout_) {
                 hoveredLink_ = -1;
                 hoveredAbout_ = false;
                 Refresh();
