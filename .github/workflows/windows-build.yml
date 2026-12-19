@@ -29,6 +29,12 @@ jobs:
       - name: Build
         shell: pwsh
         run: '& "$env:ProgramFiles\\xmake\\xmake.exe" build segah'
+      - name: Build calendar sequence test
+        shell: pwsh
+        run: '& "$env:ProgramFiles\\xmake\\xmake.exe" build calendar_sequence'
+      - name: Run calendar sequence test
+        shell: pwsh
+        run: '& ".\\build\\windows\\x64\\release\\calendar_sequence.exe"'
       - name: Upload Segah executable
         uses: actions/upload-artifact@v4
         with:
