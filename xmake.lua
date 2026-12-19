@@ -56,6 +56,15 @@ target("segah")
                  "uiautomationcore", "winhttp", "advapi32", "comctl32")
 target_end()
 
+-- Standalone calendar regression test. Keep it separate from the GUI application.
+target("calendar_sequence")
+    set_kind("binary")
+    add_rules("mode.debug", "mode.release")
+    add_files("tests/calendar_sequence.cpp")
+    add_cxflags("/EHsc", "/permissive-", "/Zc:__cplusplus", "/Zc:preprocessor")
+    set_warnings("all", "extra")
+target_end()
+
 target("setup")
     set_kind("binary")
     set_filename("setup.exe")
