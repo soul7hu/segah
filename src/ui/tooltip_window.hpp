@@ -2,9 +2,7 @@
 
 #include <windows.h>
 
-#include <functional>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "card_motion.hpp"
@@ -14,16 +12,11 @@
 
 namespace segah {
 
-// A compact milky-white popover that opens with the weekday name (red on
-// holidays, with a small "امروز تعطیل است" note below it), followed by the
-// Jalali, Gregorian and Hijri dates and the day's events, and closes with an
-// About row. Every event opens in the default browser: one with its own page
-// goes to that page on time.ir, and one without a page is searched on Google.
-// The day number is set large and centred in the free band on the left, and
-// each event carries a bullet. Rendering is done entirely with Direct2D on a
-// DirectComposition surface owned by the shared GraphicsDevice; the native
-// taskbar is left completely untouched.
-class TooltipWindow {
+// A compact milky-white popover that opens with the weekday, primary date,
+// day number and event names. The single "بیشتر بخوانید" footer expands day/month
+// explanations and the nested external-links dropdown. The full About page remains
+// available from the tray menu. Rendering uses Direct2D and DirectComposition.
+//class TooltipWindow {
 public:
     TooltipWindow() = default;
     ~TooltipWindow();
@@ -54,9 +47,6 @@ public:
     // positive tolerance also accepts points up to that many pixels outside the
     // card, so a near miss does not close it.
     bool ContainsPoint(POINT point, int tolerance = 0) const;
-
-    // Invoked when the popover's About row is clicked.
-    void SetAboutHandler(std::function<void()> handler) { aboutHandler_ = std::move(handler); }
 
 private:
     static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
@@ -106,12 +96,9 @@ private:
     RECT linksMenuRect_{};
     int hoveredLink_ = -1;
 
-    // The clickable "درباره سه‌گاه" row at the bottom of the card.
-    RECT aboutRect_{};
-    bool hoveredAbout_ = false;
+    // The single footer control expands the reading panel and its source links.
     bool expanded_ = false;
     bool linksExpanded_ = false;
-    std::function<void()> aboutHandler_;
 
     PopoverContent lastContent_;
     RECT lastClock_{};

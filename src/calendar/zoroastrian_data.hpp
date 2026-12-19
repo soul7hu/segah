@@ -841,6 +841,20 @@ inline constexpr SiteEvent kSiteEvents[] = {
     {'s', 0, 12, 25, L"روز بزرگداشت اختر چرخ ادب، پروین اعتصامی"},
     {'s', 0, 12, 29, L"روز ملی شدن صنعت نفت ایران"},
     {'s', 1, 12, 29, L"دانشگاه ملی ایران"},
+
+    // Unique event names from the supplied Iranian events dataset.
+    // These are Jalali month/day keys; source categories and date notes are omitted.
+    {'s', 0, 3, 6, L"جشن خردادگان"},
+    {'s', 0, 4, 13, L"جشن تیرگان، بزرگداشت آرش کمانگیر"},
+    {'s', 0, 6, 4, L"جشن شهریورگان"},
+    {'s', 0, 7, 16, L"جشن مهرگان"},
+    {'s', 0, 8, 10, L"جشن آبانگان"},
+    {'s', 0, 9, 9, L"جشن آذرگان"},
+    {'s', 0, 10, 1, L"جشن خرم‌روز، نخستین جشن دیگان"},
+    {'s', 0, 10, 8, L"دومین جشن دیگان"},
+    {'s', 0, 10, 15, L"سومین جشن دیگان"},
+    {'s', 0, 10, 23, L"چهارمین جشن دیگان"},
+    {'s', 0, 11, 2, L"جشن بهمنگان"},
 };
 inline constexpr std::size_t kSiteEventCount = sizeof(kSiteEvents) / sizeof(kSiteEvents[0]);
 }  // namespace segah

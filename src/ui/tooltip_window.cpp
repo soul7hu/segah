@@ -34,8 +34,6 @@ struct EventLayout {
     std::wstring text;
 };
 
-constexpr wchar_t kAboutRowText[] = L"بیشتر بدانید  ←";
-
 // Shown when today's page was never downloaded or parsed, so the dates and the
 // events come from the local conversion rather than from time.ir.
 // clang-format off: Persian literals make clang-format's byte-based
@@ -135,7 +133,6 @@ void TooltipWindow::Destroy() {
     detailsRect_ = {};
     linksMenuRect_ = {};
     hoveredLink_ = -1;
-    hoveredAbout_ = false;
     linksExpanded_ = false;
 }
 
@@ -238,7 +235,7 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     // The About row stays on the right, as the rest of the card reads right to
     // left, but is centred vertically in the band between the separator above it
     // and the card's bottom edge instead of resting on that edge.
-    const auto aboutFormat = device_->CreateTextFormat(
+    const auto detailsFormat = device_->CreateTextFormat(
         12.5F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
         DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     const auto dayNumberFormat = device_->CreateTextFormat(
@@ -255,7 +252,7 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     if (dateFormat == nullptr || monthFormat == nullptr || weekdayFormat == nullptr ||
         primaryLabelFormat == nullptr || primaryMonthFormat == nullptr ||
         shahanshahiYearFormat == nullptr || jalaliYearFormat == nullptr ||
-        occasionFormat == nullptr || holidayFormat == nullptr || aboutFormat == nullptr ||
+        occasionFormat == nullptr || holidayFormat == nullptr || detailsFormat == nullptr ||
         dayNumberFormat == nullptr || noteFormat == nullptr || infoFormat == nullptr) {
         return false;
     }
@@ -456,20 +453,10 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
             eventsSectionHeight += eventGap + linkListHeight;
         }
     }
-    if (showDetailsButton) {
-        if (eventsSectionHeight > 0) {
-            eventsSectionHeight += eventGap;
-        }
-        eventsSectionHeight += detailsButtonHeight;
-    }
-
-    const int aboutHeight = std::max(20, static_cast<int>(std::lround(26.0F * s)));
-    // The About row closes the card, so it needs a quiet band around it: a wider
-    // gap above its separator, a little air between the separator and the label,
-    // and a real margin below the row instead of ending flush on the bottom edge.
-    const int aboutGap = std::max(8, static_cast<int>(std::lround(14.0F * s)));
-    const int aboutTopGap = std::max(4, static_cast<int>(std::lround(7.0F * s)));
-    const int aboutBottomGap = std::max(6, static_cast<int>(std::lround(12.0F * s)));
+    // A single reading control replaces the separate About footer action.
+    const int footerGap = std::max(8, static_cast<int>(std::lround(14.0F * s)));
+    const int footerTopGap = std::max(4, static_cast<int>(std::lround(7.0F * s)));
+    const int footerBottomGap = std::max(6, static_cast<int>(std::lround(12.0F * s)));
 
     int contentHeight =
         headerHeight + headerGap + primaryDateHeight + (static_cast<int>(rows.size()) * rowHeight);
@@ -489,9 +476,10 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         // the footer. The measurement above accounts for every visible control.
         contentHeight += separatorGap + 1 + padding + eventsSectionHeight;
     }
-    // The About row closes the card, with the same breathing room below it as
-    // the rest of the card has at its sides.
-    contentHeight += aboutGap + 1 + aboutTopGap + aboutHeight + aboutBottomGap;
+    // Keep the unified reading control at the bottom with comfortable spacing.
+    if (showDetailsButton) {
+        contentHeight += footerGap + 1 + footerTopGap + detailsButtonHeight + footerBottomGap;
+    }
     int bodyHeight = padding + contentHeight;
     bodyHeight = std::max(bodyHeight, (padding * 2) + rowHeight);
 
@@ -792,7 +780,7 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
                 D2D1::Ellipse(D2D1::Point2F(bulletX, rowTop + event.firstLineCenter),
                               bulletRadius, bulletRadius), eventBrush);
             rowTop += static_cast<float>(event.height);
-            if (eventIndex + 1 < eventLayouts.size() || showLinksMenu || showDetailsButton) {
+            if (eventIndex + 1 < eventLayouts.size() || showLinksMenu) {
                 rowTop += static_cast<float>(eventGap);
             }
         }
@@ -823,7 +811,7 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
                             right - (8.0F * s),
                             rowTop + static_cast<float>(linksMenuButtonHeight));
             context->DrawText(menuLabel, static_cast<UINT32>(wcslen(menuLabel)),
-                              aboutFormat.Get(), menuLabelRect,
+                              detailsFormat.Get(), menuLabelRect,
                               menuHovered ? holidayBrush.Get() : linkBrush.Get(),
                               D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
             rowTop += static_cast<float>(linksMenuButtonHeight);
@@ -858,61 +846,45 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
                     }
                 }
             }
-            if (showDetailsButton) {
-                rowTop += static_cast<float>(eventGap);
-            }
-        }
-
-        // Keep the main information expander separate from the nested links menu.
-        if (showDetailsButton) {
-            const bool detailsHovered = hoveredLink_ == -2;
-            const D2D1_RECT_F buttonRect =
-                D2D1::RectF(left + (3.0F * s), rowTop,
-                            right - (3.0F * s),
-                            rowTop + static_cast<float>(detailsButtonHeight));
-            const D2D1_ROUNDED_RECT buttonShape =
-                D2D1::RoundedRect(buttonRect, 7.0F * s, 7.0F * s);
-            Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> buttonBrush;
-            if (SUCCEEDED(context->CreateSolidColorBrush(
-                    detailsHovered ? Color(235, 222, 203) : Color(246, 239, 228),
-                    buttonBrush.ReleaseAndGetAddressOf()))) {
-                context->FillRoundedRectangle(buttonShape, buttonBrush.Get());
-            }
-            detailsRect_.left = static_cast<LONG>(left);
-            detailsRect_.right = static_cast<LONG>(right);
-            detailsRect_.top = static_cast<LONG>(rowTop);
-            detailsRect_.bottom = static_cast<LONG>(rowTop + detailsButtonHeight);
-            const wchar_t* const buttonLabel =
-                expanded_ ? L"بستن جزئیات  ▴" : L"بیشتر بخوانید  ▾";
-            const D2D1_RECT_F labelRect =
-                D2D1::RectF(left + (8.0F * s), rowTop,
-                            right - (8.0F * s),
-                            rowTop + static_cast<float>(detailsButtonHeight));
-            context->DrawText(buttonLabel, static_cast<UINT32>(wcslen(buttonLabel)),
-                              aboutFormat.Get(), labelRect,
-                              detailsHovered ? holidayBrush.Get() : linkBrush.Get(),
-                              D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
-            rowTop += static_cast<float>(detailsButtonHeight);
         }
     }
 
-    rowTop += static_cast<float>(aboutGap);
-    context->DrawLine(D2D1::Point2F(left, rowTop), D2D1::Point2F(right, rowTop),
-                      separatorBrush.Get(), 1.0F);
-    rowTop += 1.0F;
-    rowTop += static_cast<float>(aboutTopGap);
-    // Make the whole footer band the hit target, not only the glyphs. This is
-    // a much easier target to discover and click with a trackpad or touchpad.
-    aboutRect_.left = static_cast<LONG>(left);
-    aboutRect_.right = static_cast<LONG>(right);
-    aboutRect_.top = static_cast<LONG>(rowTop);
-    aboutRect_.bottom = static_cast<LONG>(rowTop + static_cast<float>(aboutHeight));
-    const D2D1_RECT_F aboutTextRect =
-        D2D1::RectF(left, rowTop, right, rowTop + static_cast<float>(aboutHeight));
-    context->DrawText(kAboutRowText, static_cast<UINT32>(std::size(kAboutRowText) - 1),
-                      aboutFormat.Get(), aboutTextRect,
-                      hoveredAbout_ ? holidayBrush.Get() : linkBrush.Get(),
-                      D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+    detailsRect_ = {};
+    if (showDetailsButton) {
+        rowTop += static_cast<float>(footerGap);
+        context->DrawLine(D2D1::Point2F(left, rowTop), D2D1::Point2F(right, rowTop),
+                          separatorBrush.Get(), 1.0F);
+        rowTop += 1.0F + static_cast<float>(footerTopGap);
+
+        const bool detailsHovered = hoveredLink_ == -2;
+        const D2D1_RECT_F buttonRect =
+            D2D1::RectF(left + (3.0F * s), rowTop,
+                        right - (3.0F * s),
+                        rowTop + static_cast<float>(detailsButtonHeight));
+        const D2D1_ROUNDED_RECT buttonShape =
+            D2D1::RoundedRect(buttonRect, 7.0F * s, 7.0F * s);
+        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> buttonBrush;
+        if (SUCCEEDED(context->CreateSolidColorBrush(
+                detailsHovered ? Color(235, 222, 203) : Color(246, 239, 228),
+                buttonBrush.ReleaseAndGetAddressOf()))) {
+            context->FillRoundedRectangle(buttonShape, buttonBrush.Get());
+        }
+        detailsRect_.left = static_cast<LONG>(left);
+        detailsRect_.right = static_cast<LONG>(right);
+        detailsRect_.top = static_cast<LONG>(rowTop);
+        detailsRect_.bottom = static_cast<LONG>(rowTop + detailsButtonHeight);
+        const wchar_t* const buttonLabel =
+            expanded_ ? L"بستن جزئیات  ▴" : L"بیشتر بخوانید  ▾";
+        const D2D1_RECT_F labelRect =
+            D2D1::RectF(left + (8.0F * s), rowTop,
+                        right - (8.0F * s),
+                        rowTop + static_cast<float>(detailsButtonHeight));
+        context->DrawText(buttonLabel, static_cast<UINT32>(wcslen(buttonLabel)),
+                          detailsFormat.Get(), labelRect,
+                          detailsHovered ? holidayBrush.Get() : linkBrush.Get(),
+                          D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE_NATURAL);
+        rowTop += static_cast<float>(detailsButtonHeight + footerBottomGap);
+    }
 
     if (hoveredLink_ >= static_cast<int>(links_.size())) {
         hoveredLink_ = -1;
@@ -968,30 +940,16 @@ int TooltipWindow::HitTestLink(POINT screenPoint) const {
 void TooltipWindow::HandleMouseMove(POINT screenPoint) {
     KeepOpen();
     const int hit = HitTestLink(screenPoint);
-    POINT point = screenPoint;
-    const bool overAbout = window_ != nullptr && ScreenToClient(window_, &point) != FALSE &&
-                           PtInRect(&aboutRect_, point) != FALSE;
-    if (hit != hoveredLink_ || overAbout != hoveredAbout_) {
+    if (hit != hoveredLink_) {
         hoveredLink_ = hit;
-        hoveredAbout_ = overAbout;
         Refresh();
     }
-
     SetCursor(LoadCursorW(nullptr,
-                          (hit >= 0 || hit == -2 || hit == -3 || overAbout) ? IDC_HAND : IDC_ARROW));
+                          (hit >= 0 || hit == -2 || hit == -3) ? IDC_HAND : IDC_ARROW));
 }
 
 void TooltipWindow::HandleClick(POINT screenPoint) {
     KeepOpen();
-    if (window_ != nullptr) {
-        POINT point = screenPoint;
-        if (ScreenToClient(window_, &point) != FALSE && PtInRect(&aboutRect_, point) != FALSE) {
-            if (aboutHandler_) {
-                aboutHandler_();
-            }
-            return;
-        }
-    }
     const int hit = HitTestLink(screenPoint);
     if (hit == -2) {
         expanded_ = !expanded_;
@@ -1016,9 +974,7 @@ void TooltipWindow::HandleClick(POINT screenPoint) {
         return;
     }
     const std::wstring url = link.url;
-    if (!url.empty()) {
-        ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-    }
+    ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 bool TooltipWindow::ContainsPoint(POINT point, int tolerance) const {
@@ -1083,9 +1039,8 @@ LRESULT TooltipWindow::HandleMessage(HWND window, UINT message, WPARAM wParam, L
         case WM_RBUTTONUP:
             return 0;
         case WM_MOUSELEAVE:
-            if (hoveredLink_ != -1 || hoveredAbout_) {
+            if (hoveredLink_ != -1) {
                 hoveredLink_ = -1;
-                hoveredAbout_ = false;
                 Refresh();
             }
             return 0;
@@ -1120,7 +1075,6 @@ bool TooltipWindow::Show(const PopoverContent& content, const RECT& clock, const
     lastMonitor_ = monitor;
     lastDpi_ = dpi;
     hoveredLink_ = -1;
-    hoveredAbout_ = false;
     expanded_ = false;
     linksExpanded_ = false;
     if (!Render(content, clock, monitor, dpi)) {
@@ -1164,7 +1118,6 @@ void TooltipWindow::Hide() {
         return;
     }
     hoveredLink_ = -1;
-    hoveredAbout_ = false;
     motion_.BeginHide(motion_.alpha(), slideDistance_, above_ ? 1 : -1);
     StartAnimationTimer();
 }
@@ -1172,7 +1125,6 @@ void TooltipWindow::Hide() {
 void TooltipWindow::HideNow() {
     StopAnimationTimer();
     hoveredLink_ = -1;
-    hoveredAbout_ = false;
     motion_.HideNow();
     if (window_ != nullptr) {
         ShowWindow(window_, SW_HIDE);

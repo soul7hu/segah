@@ -344,39 +344,72 @@ void AddInfoLines(PopoverContent& content, const CalendarDisplayOptions& options
     for (bool enabled : wanted) {
         anySiteEvents = anySiteEvents || enabled;
     }
-    if (!anySiteEvents) {
-        return;
+    if (anySiteEvents) {
+        for (std::size_t i = 0; i < kSiteEventCount; ++i) {
+            const SiteEvent& event = kSiteEvents[i];
+            if (event.month == 0 || event.type > 5 || !wanted[event.type]) {
+                continue;
+            }
+            const Date& eventDate = event.system == 's'
+                                        ? content.jalali
+                                        : event.system == 'g' ? content.gregorian : content.hijri;
+            if (event.month != eventDate.month || event.day != eventDate.day) {
+                continue;
+            }
+
+            bool duplicate = false;
+            for (const Occasion& item : content.occasions) {
+                if (SameEventTitle(item.text, event.title)) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) {
+                // Display the event title only; category and calendar-system
+                // fields remain metadata used for filtering and date matching.
+                content.occasions.push_back({event.title, L"", false});
+            }
+        }
     }
 
-    int shown = 0;
-    for (std::size_t i = 0; i < kSiteEventCount; ++i) {
-        const SiteEvent& event = kSiteEvents[i];
-        if (event.month == 0 || event.type > 5 || !wanted[event.type]) {
+    // Collapse duplicate names across time.ir, fixed observances and embedded data.
+    std::vector<Occasion> uniqueOccasions;
+    uniqueOccasions.reserve(content.occasions.size());
+    for (const Occasion& candidate : content.occasions) {
+        if (candidate.text.empty()) {
             continue;
         }
-        const Date& eventDate = event.system == 's'
-                                    ? content.jalali
-                                    : event.system == 'g' ? content.gregorian : content.hijri;
-        if (event.month != eventDate.month || event.day != eventDate.day) {
-            continue;
-        }
-
         bool duplicate = false;
-        for (const Occasion& item : content.occasions) {
-            if (SameEventTitle(item.text, event.title)) {
+        for (const Occasion& accepted : uniqueOccasions) {
+            if (SameEventTitle(accepted.text, candidate.text)) {
                 duplicate = true;
                 break;
             }
         }
-        if (duplicate) {
-            continue;
+        if (!duplicate) {
+            uniqueOccasions.push_back(candidate);
         }
+    }
 
-        if (shown < 4) {
-            content.occasions.push_back({event.title, L"", false});
-            ++shown;
-        } else if (options.details) {
-            content.details.push_back({event.title, L"", false});
+    content.occasions.clear();
+    constexpr std::size_t kVisibleEventLimit = 3;
+    const std::size_t visibleCount = std::min(kVisibleEventLimit, uniqueOccasions.size());
+    for (std::size_t i = 0; i < visibleCount; ++i) {
+        content.occasions.push_back(uniqueOccasions[i]);
+    }
+    if (options.details) {
+        for (std::size_t i = visibleCount; i < uniqueOccasions.size(); ++i) {
+            bool duplicate = false;
+            for (const Occasion& detail : content.details) {
+                if (SameEventTitle(detail.text, uniqueOccasions[i].text)) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) {
+                content.details.push_back(
+                    {uniqueOccasions[i].text, uniqueOccasions[i].url, uniqueOccasions[i].holiday});
+            }
         }
     }
 }

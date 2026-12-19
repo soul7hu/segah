@@ -322,7 +322,6 @@ bool ClockApp::Initialize() {
     if (!tooltip_.Create(graphics_, instance_)) {
         return false;
     }
-    tooltip_.SetAboutHandler([this] { ShowAbout(); });
     if (!about_.Create(graphics_, instance_)) {
         return false;
     }
