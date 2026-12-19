@@ -568,6 +568,14 @@ void ClockApp::OnPoll() {
         return;
     }
 
+    // Once the user explicitly expands the details, treat the popover like a
+    // page rather than a hover tooltip. It stays open while the user reads or
+    // moves the pointer; DismissForOutsideClick still closes it on outside
+    // clicks, and the About card above retains its normal behaviour.
+    if (tooltip_.IsVisible() && tooltip_.IsExpanded()) {
+        return;
+    }
+
     // First run after install: keep the popover on screen until the user
     // clicks outside or moves onto the clock, where normal hover takes over.
     if (revealOnStart_ && haveCursor && placement_.valid && CursorOverClock(placement_, cursor)) {
