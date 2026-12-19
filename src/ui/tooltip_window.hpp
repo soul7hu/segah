@@ -98,6 +98,7 @@ private:
         std::wstring text;
     };
     std::vector<LinkHit> links_;
+    RECT detailsRect_{};
     int hoveredLink_ = -1;
 
     // The clickable "درباره سه‌گاه" row at the bottom of the card.
