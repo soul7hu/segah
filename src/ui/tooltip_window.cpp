@@ -164,10 +164,15 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     // The Shahanshahi year is the primary Iranian year. The Solar Hijri year
     // is shown beside it on the same row because both share the same month/day.
     if (content.hasShahanshahi) {
-        std::wstring yearText =
-            ToPersianDigits(std::to_wstring(content.shahanshahi.year)) + L" شاهنشاهی";
+        // Isolate each numeric year so the Unicode bidi algorithm keeps
+        // the Shahanshahi and Jalali numbers in their intended positions.
+        std::wstring yearText = L"\u200F\u2066" +
+            ToPersianDigits(std::to_wstring(content.shahanshahi.year)) +
+            L"\u2069 شاهنشاهی";
         if (content.showJalali) {
-            yearText += L" · " + ToPersianDigits(std::to_wstring(content.jalali.year)) + L" ه.خ.";
+            yearText += L" · \u2066" +
+                ToPersianDigits(std::to_wstring(content.jalali.year)) +
+                L"\u2069 ه.خ.";
         }
         rows.push_back({std::move(yearText), content.shahanshahiMonthName});
     } else if (content.showJalali) {
@@ -182,7 +187,7 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     }
 
     const auto dateFormat = device_->CreateTextFormat(
-        16.0F * s, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_READING_DIRECTION_LEFT_TO_RIGHT,
+        16.0F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
         DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     const auto monthFormat = device_->CreateTextFormat(
         16.0F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
@@ -203,7 +208,7 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
         12.5F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
         DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     const auto dayNumberFormat = device_->CreateTextFormat(
-        54.0F * s, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_READING_DIRECTION_LEFT_TO_RIGHT,
+        68.0F * s, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_READING_DIRECTION_LEFT_TO_RIGHT,
         DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     // The warning under the dates is deliberately quiet: small, brown, and
     // wrapped over as many lines as it needs.
@@ -638,7 +643,13 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
             dayText.c_str(), static_cast<UINT32>(dayText.size()), dayNumberFormat.Get(),
             dayBandWidth, std::max(dayTextHeight, 1.0F), dayLayout.ReleaseAndGetAddressOf())) &&
         dayLayout != nullptr) {
-        const float dayTop = blockTop + std::max(0.0F, (rowTop - blockTop - dayTextHeight) * 0.5F);
+        // Centre the large day number only alongside the weekday/date
+        // header. Do not centre it over the daily sentence or event list below.
+        const float dateBlockHeight = static_cast<float>(
+            headerHeight + (content.holiday ? holidayGap + holidayHeight : 0) +
+            headerGap + (static_cast<int>(rows.size()) * rowHeight));
+        const float dayTop = blockTop +
+            std::max(0.0F, (dateBlockHeight - dayTextHeight) * 0.5F);
         context->DrawTextLayout(D2D1::Point2F(left, dayTop), dayLayout.Get(),
                                 content.holiday ? holidayBrush.Get() : dayNumberBrush.Get(),
                                 D2D1_DRAW_TEXT_OPTIONS_NONE);
