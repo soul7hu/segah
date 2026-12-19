@@ -219,9 +219,9 @@ bool TooltipWindow::Render(const PopoverContent& content, const RECT& clock, con
     const auto yearSeparatorFormat = device_->CreateTextFormat(
         12.0F * s, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_READING_DIRECTION_LEFT_TO_RIGHT,
         DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-    if (primaryMonthFormat != nullptr) {
-        primaryMonthFormat->SetFontWeight(DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    }
+    // The project text-format helper creates normal-weight formats. The larger
+    // 22px month heading supplies the visual emphasis without calling methods
+    // that are not part of IDWriteTextFormat.
     const auto occasionFormat = device_->CreateTextFormat(
         12.0F * s, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT,
         DWRITE_WORD_WRAPPING_WRAP, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
